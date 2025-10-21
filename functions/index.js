@@ -44,3 +44,17 @@ export const adminDisableUser = onCall({ region: "asia-south1" }, async (req) =>
   await getAuth().updateUser(uid, { disabled });
   return { ok: true };
 });
+import { onRequest } from "firebase-functions/v2/https";
+import { getAuth } from "firebase-admin/auth";
+
+// Temporary function to make your email admin
+export const seedAdmin = onRequest({ region: "asia-south1" }, async (req, res) => {
+  try {
+    const email = "thotasuryaprakash93@gmail.com"; // 👈 your email
+    const user = await getAuth().getUserByEmail(email);
+    await getAuth().setCustomUserClaims(user.uid, { role: "admin" });
+    res.status(200).send(`✅ ${email} is now admin`);
+  } catch (err) {
+    res.status(500).send(err.message);
+  }
+});
