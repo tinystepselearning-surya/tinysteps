@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Tiny Steps • Admin Login</title>
+<link rel="stylesheet" href="/admin/admin.css"/>
+<link rel="icon" href="/favicon.ico"/>
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+import { getAuth, signInWithEmailAndPassword, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+
+const firebaseConfig = {
+// TODO: paste your web config from Firebase Console → Project settings
+};
+
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+
+
+const form = document.querySelector('#loginForm');
+const msg = document.querySelector('#msg');
+
+
+onAuthStateChanged(auth, (user) => {
+if (user) window.location.href = '/admin/';
+});
+
+
+form.addEventListener('submit', async (e) => {
+e.preventDefault();
+msg.textContent = 'Signing in…';
+const email = form.email.value.trim();
+const password = form.password.value.trim();
+try {
+await signInWithEmailAndPassword(auth, email, password);
+msg.textContent = 'Success! Redirecting…';
+window.location.href = '/admin/';
+} catch (err) {
+msg.textContent = err.message || 'Login failed';
+}
+});
+</script>
+</head>
+<body class="auth-body">
+<main class="auth-card">
+<h1>Admin Login</h1>
+<p class="muted">Use your admin credentials to continue.</p>
+<form id="loginForm" class="form-grid">
+<label>Email<input type="email" name="email" autocomplete="username" required></label>
+<label>Password<input type="password" name="password" autocomplete="current-password" required></label>
+<button type="submit" class="btn primary">Sign in</button>
+<p id="msg" class="status" aria-live="polite"></p>
+</form>
+</main>
+</body>
+</html>
