@@ -1,28 +1,21 @@
 // ===============================
 // Tiny Steps — Admin Front-End
-// File: /public/admin/admin.js
 // ===============================
-
-// --- Firebase init (CDN, modular v11) ---
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import {
   getAuth,
   onAuthStateChanged,
   getIdTokenResult,
-  signOut,
+  signOut as fbSignOut,
   sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 
-/*
- * 🔧 PASTE YOUR WEB SDK CONFIG HERE
- * Firebase Console → Project settings → General → Your apps → Web → SDK setup & config
- */
 const firebaseConfig = {
   apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
   authDomain: "tinystepselearning-surya.firebaseapp.com",
   projectId: "tinystepselearning-surya",
-  storageBucket: "tinystepselearning-surya.appspot.com", // ← correct format
+  storageBucket: "tinystepselearning-surya.appspot.com",
   messagingSenderId: "449171623883",
   appId: "1:449171623883:web:2876854df8ec3f78b3704e",
   measurementId: "G-4TPT04CQRL"
@@ -30,11 +23,9 @@ const firebaseConfig = {
 
 const app  = initializeApp(firebaseConfig);
 const auth = getAuth(app);
-
-// Firestore is in asia-south1 → point Functions to the same region
 const functions = getFunctions(app, "asia-south1");
 
-// ---------- Small DOM helpers ----------
+// ---------- DOM helpers ----------
 const $  = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const toastEl   = $('#toast');
@@ -48,10 +39,13 @@ function toast(msg){
   toastEl._t = setTimeout(()=> toastEl.classList.remove('show'), 2400);
 }
 
-// Optional: dark/light toggle (only if you have #darkToggle in HTML)
+// Light mode toggle
 const root = document.documentElement;
 const darkToggle = $('#darkToggle');
-function setMode(light){ root.classList.toggle('light', light); darkToggle?.setAttribute('aria-pressed', String(light)); }
+function setMode(light){ 
+  root.classList.toggle('light', light); 
+  if (darkToggle) darkToggle.setAttribute('aria-pressed', String(light)); 
+}
 setMode(localStorage.getItem('ts-mode') === 'light');
 darkToggle?.addEventListener('click', ()=>{
   const next = !root.classList.contains('light');
@@ -59,32 +53,43 @@ darkToggle?.addEventListener('click', ()=>{
   localStorage.setItem('ts-mode', next ? 'light' : 'dark');
 });
 
-// ---------- Auth guard: Admin-only ----------
+// ---------- Auth guard ----------
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.href = '/admin/login.html'; return; }
-  const token = await getIdTokenResult(user, true);
-  if (token.claims.role !== 'admin') {
-    await signOut(auth);
-    alert('Admin access only.');
-    window.location.href = '/admin/login.html';
-  } else {
-    // Load data only after confirming admin
-    refreshUsers().catch(e => console.error(e));
+  try {
+    const token = await getIdTokenResult(user, true);
+    if (token.claims.role !== 'admin') {
+      await fbSignOut(auth);
+      alert('Admin access only.');
+      window.location.href = '/admin/login.html';
+      return;
+    }
+    // Only load data after we know user is admin
+    await refreshUsers();
+  } catch (e) {
+    console.error(e);
+    toast('Auth error');
   }
 });
 
-$('#signOutBtn')?.addEventListener('click', async () => {
-  await signOut(auth);
-  window.location.href = '/admin/login.html';
-});
+// Sign out button + global fallback
+async function doSignOut(){
+  try {
+    await fbSignOut(auth);
+  } finally {
+    window.location.href = '/admin/login.html';
+  }
+}
+$('#signOutBtn')?.addEventListener('click', doSignOut);
+// Fallback if event listener didn't bind (e.g., partial load)
+window.tsSignOut = doSignOut;
 
 // ---------- Utilities ----------
 function button(label){ const b=document.createElement('button'); b.className='btn ghost'; b.textContent=label; return b; }
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;","&gt;":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
 
 // ===============================
 // Create User
-// calls: adminCreateUser({email,password,displayName,role})
 // ===============================
 $('#createUserForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -108,12 +113,11 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
 });
 
 // ===============================
-// Users table: list/search/filter/paging
-// calls: adminListUsers({ pageToken }) -> { users:[..], nextPageToken }
+// Users table
 // ===============================
-let pageToken = null;   // current page token (start)
-let nextToken = null;   // next page token from server
-let currUsers = [];     // cache of current page users
+let pageToken = null;
+let nextToken = null;
+let currUsers = [];
 
 async function fetchUsers(token){
   const callable = httpsCallable(functions, 'adminListUsers');
@@ -179,7 +183,7 @@ $('#refreshBtn')?.addEventListener('click', refreshUsers);
 $('#searchInput')?.addEventListener('input', ()=> renderTable(currUsers));
 $('#roleFilter')?.addEventListener('change', ()=> renderTable(currUsers));
 
-$('#prevPage')?.addEventListener('click', async ()=>{ /* Optional: implement back-paging */ });
+$('#prevPage')?.addEventListener('click', async ()=>{ /* not implemented */ });
 $('#nextPage')?.addEventListener('click', async ()=>{
   if (!nextToken) return;
   pageToken = nextToken;
@@ -192,8 +196,8 @@ function updatePager(){
   const prev = $('#prevPage');
   const next = $('#nextPage');
   const info = $('#pageInfo');
-  if (prev) prev.disabled = true;              // not implementing back nav yet
-  if (next) next.disabled = !nextToken;        // enable only if we have more
+  if (prev) prev.disabled = true;
+  if (next) next.disabled = !nextToken;
   if (info) info.textContent = nextToken ? 'More available' : 'End';
 }
 
@@ -207,22 +211,21 @@ async function refreshUsers(){
 }
 
 // ===============================
-// Actions: set role / reset password / disable-enable
-// calls: adminSetRole({ uid, role })
-//        adminDisableUser({ uid, disabled })
+// Actions: role / reset / toggle
 // ===============================
 function openRoleModal(user){
   $('#roleUserEmail')?.textContent = user.email || '';
   const sel = $('#roleSelect');
   if (sel) sel.value = user.role || 'parent';
-  if (roleModal) roleModal._uid = user.uid;
+  if (roleModal) roleModal._uid = user.uid;   // no optional chaining on assignment
   roleModal?.showModal();
 }
 
 $('#roleSave')?.addEventListener('click', async (e)=>{
   e.preventDefault();
-  const uid  = roleModal?._uid;
+  const uid  = roleModal ? roleModal._uid : null;
   const role = $('#roleSelect')?.value;
+  if (!uid) return;
   try{
     const callable = httpsCallable(functions, 'adminSetRole');
     await callable({ uid, role });
