@@ -1,70 +1,92 @@
 <!doctype html>
-<div class="row gap">
-<input id="searchInput" class="input" placeholder="Search name or email…"/>
-<select id="roleFilter" class="input">
-<option value="">All roles</option>
-<option>admin</option>
-<option>rm</option>
-<option>teacher</option>
-<option>parent</option>
-<option>kid</option>
-</select>
-<button id="refreshBtn" class="btn ghost">Refresh</button>
-</div>
-</header>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tiny Steps — Admin</title>
+  <link rel="stylesheet" href="/admin/admin.css" />
+</head>
+<body>
 
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-circle">TS</div>
+      <strong>Tiny Steps Admin</strong>
+    </div>
+    <div class="row gap">
+      <!-- optional light mode toggle: matches JS but safe if absent -->
+      <button id="darkToggle" class="btn ghost" aria-pressed="false" title="Toggle light mode">☀︎</button>
+      <button id="signOutBtn" class="btn ghost">Sign out</button>
+    </div>
+  </header>
 
-<div class="table-wrap">
-<table class="table" id="usersTable" aria-live="polite">
-<thead>
-<tr>
-<th>Name</th>
-<th>Email</th>
-<th>Role</th>
-<th>Status</th>
-<th>Actions</th>
-</tr>
-</thead>
-<tbody id="usersTbody">
-<tr><td colspan="5" class="muted">Loading…</td></tr>
-</tbody>
-</table>
-</div>
+  <main class="wrap">
+    <section class="card">
+      <div class="card-head">
+        <h2 style="margin:0;">Users</h2>
+      </div>
 
+      <div class="row gap" style="margin-bottom:12px;">
+        <input id="searchInput" class="input" placeholder="Search name or email…" />
+        <select id="roleFilter" class="input" style="max-width:220px;">
+          <option value="">All roles</option>
+          <option>admin</option>
+          <option>rm</option>
+          <option>teacher</option>
+          <option>parent</option>
+          <option>kid</option>
+        </select>
+        <button id="refreshBtn" class="btn ghost">Refresh</button>
+      </div>
 
-<footer class="table-foot">
-<button id="prevPage" class="btn ghost" disabled>Prev</button>
-<span id="pageInfo" class="muted">Page 1</span>
-<button id="nextPage" class="btn ghost" disabled>Next</button>
-</footer>
-</section>
-</main>
+      <div class="table-wrap">
+        <table class="table" id="usersTable" aria-live="polite">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Email</th>
+              <th>Role</th>
+              <th>Status</th>
+              <th>Actions</th>
+            </tr>
+          </thead>
+          <tbody id="usersTbody">
+            <tr><td colspan="5" class="muted">Loading…</td></tr>
+          </tbody>
+        </table>
+      </div>
 
+      <footer class="table-foot">
+        <button id="prevPage" class="btn ghost" disabled>Prev</button>
+        <span id="pageInfo" class="muted">Page 1</span>
+        <button id="nextPage" class="btn ghost" disabled>Next</button>
+      </footer>
+    </section>
+  </main>
 
-<!-- Modal: Set role -->
-<dialog id="roleModal" class="modal">
-<form method="dialog" class="modal-card" id="roleForm">
-<h3>Set role</h3>
-<p id="roleUserEmail" class="muted"></p>
-<select id="roleSelect" class="input" required>
-<option>admin</option>
-<option>rm</option>
-<option>teacher</option>
-<option>parent</option>
-<option>kid</option>
-</select>
-<menu class="row gap">
-<button value="cancel" class="btn ghost">Cancel</button>
-<button id="roleSave" value="default" class="btn primary">Save</button>
-</menu>
-</form>
-</dialog>
+  <!-- Modal: Set role -->
+  <dialog id="roleModal" class="modal">
+    <form method="dialog" class="modal-card" id="roleForm">
+      <h3 style="margin-top:0;">Set role</h3>
+      <p id="roleUserEmail" class="muted"></p>
+      <select id="roleSelect" class="input" required>
+        <option>admin</option>
+        <option>rm</option>
+        <option>teacher</option>
+        <option>parent</option>
+        <option>kid</option>
+      </select>
+      <menu class="row gap" style="margin-top:12px;">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="roleSave" value="default" class="btn primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
 
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<!-- Toasts -->
-<div id="toast" class="toast" role="status" aria-live="polite"></div>
-
-
-<script type="module" src="/admin/admin.js"></script>
+  <!-- JS -->
+  <script type="module" src="/admin/admin.js"></script>
 </body>
 </html>
