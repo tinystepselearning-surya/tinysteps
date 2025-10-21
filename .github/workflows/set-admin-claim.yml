@@ -1,0 +1,43 @@
+name: Set Admin Claim (one-time)
+
+on:
+  workflow_dispatch:
+    inputs:
+      email:
+        description: "Email to make admin"
+        required: true
+        default: "thotasuryaprakash93@gmail.com"
+
+jobs:
+  set-claim:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 🟢 Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: 🔐 Write service account key (for admin setup)
+        run: echo '${{ secrets.FIREBASE_ADMIN_JSON }}' > key.json
+
+      - name: 📦 Install firebase-admin
+        run: |
+          npm init -y >/dev/null
+          npm i firebase-admin@12 >/dev/null
+
+      - name: ⚡ Grant admin role
+        env:
+          EMAIL: ${{ github.event.inputs.email }}
+        run: |
+          node - <<'NODE'
+          import { initializeApp, cert } from "firebase-admin/app";
+          import { getAuth } from "firebase-admin/auth";
+          import fs from "fs";
+          const key = JSON.parse(fs.readFileSync("key.json", "utf8"));
+          const email = process.env.EMAIL;
+          initializeApp({ credential: cert(key) });
+          const auth = getAuth();
+          const user = await auth.getUserByEmail(email);
+          await auth.setCustomUserClaims(user.uid, { role: "admin" });
+          console.log(`✅ ${email} is now admin`);
+          NODE
