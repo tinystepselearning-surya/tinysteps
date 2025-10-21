@@ -22,16 +22,17 @@ const firebaseConfig = {
   apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
   authDomain: "tinystepselearning-surya.firebaseapp.com",
   projectId: "tinystepselearning-surya",
-  storageBucket: "tinystepselearning-surya.firebasestorage.app",
+  storageBucket: "tinystepselearning-surya.appspot.com", // ← correct format
   messagingSenderId: "449171623883",
   appId: "1:449171623883:web:2876854df8ec3f78b3704e",
   measurementId: "G-4TPT04CQRL"
 };
 
-const app  = firebase.initializeApp(firebaseConfig);
-const auth = firebase.auth.getAuth(app);
-const functions = firebase.functions.getFunctions(app /*, "asia-south1" */);
+const app  = initializeApp(firebaseConfig);
+const auth = getAuth(app);
 
+// Firestore is in asia-south1 → point Functions to the same region
+const functions = getFunctions(app, "asia-south1");
 
 // ---------- Small DOM helpers ----------
 const $  = (s, r=document) => r.querySelector(s);
@@ -66,6 +67,9 @@ onAuthStateChanged(auth, async (user) => {
     await signOut(auth);
     alert('Admin access only.');
     window.location.href = '/admin/login.html';
+  } else {
+    // Load data only after confirming admin
+    refreshUsers().catch(e => console.error(e));
   }
 });
 
@@ -74,7 +78,7 @@ $('#signOutBtn')?.addEventListener('click', async () => {
   window.location.href = '/admin/login.html';
 });
 
-// ---------- Utilities you already had ----------
+// ---------- Utilities ----------
 function button(label){ const b=document.createElement('button'); b.className='btn ghost'; b.textContent=label; return b; }
 function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
 
@@ -149,7 +153,7 @@ function renderTable(list){
     tr.innerHTML = `
       <td>${escapeHtml(u.displayName || '')}</td>
       <td>${escapeHtml(u.email || '')}</td>
-      <td><span class="pill">${escapeHtml(u.role || '-')}</span></td>
+      <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
       <td>${u.disabled ? '<span class="muted">disabled</span>' : 'active'}</td>
       <td class="actions"></td>
     `;
@@ -249,6 +253,3 @@ async function toggleDisable(user){
     toast(err?.message || 'Failed to toggle');
   }
 }
-
-// Kick things off
-refreshUsers().catch(e=> console.error(e));
