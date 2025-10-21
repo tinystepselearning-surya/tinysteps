@@ -28,12 +28,10 @@ const firebaseConfig = {
   measurementId: "G-4TPT04CQRL"
 };
 
-const app  = initializeApp(firebaseConfig);
-const auth = getAuth(app);
+const app  = firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth.getAuth(app);
+const functions = firebase.functions.getFunctions(app /*, "asia-south1" */);
 
-// If your Cloud Functions are in a specific region (e.g., "asia-south1"),
-// set it here, otherwise omit the region argument.
-const functions = getFunctions(app /*, "asia-south1" */);
 
 // ---------- Small DOM helpers ----------
 const $  = (s, r=document) => r.querySelector(s);
