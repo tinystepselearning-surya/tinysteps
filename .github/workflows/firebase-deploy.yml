@@ -26,4 +26,4 @@ jobs:
           fi
 
       - name: 🌐 Deploy Hosting + Functions + Rules
-        run: firebase deploy --only hosting,functions,firestore:rules --project YOUR_PROJECT_ID
+        run: firebase deploy --only hosting,functions,firestore:rules --project tinystepselearning-surya
