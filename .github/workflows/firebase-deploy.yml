@@ -19,10 +19,25 @@ jobs:
       - name: 🚀 Install Firebase CLI
         run: npm install -g firebase-tools
 
-      - name: 📦 Install Functions deps
+      - name: 📦 Install Functions deps (Node 18)
+        uses: actions/setup-node@v4
+        with:
+          node-version: 18
+
+      - name: 🧭 Show repo tree (debug)
         run: |
-          if [ -f functions/package.json ]; then
-            cd functions && npm ci
+          ls -la
+          echo "--- functions ---"
+          ls -la functions || true
+          if [ -f functions/package.json ]; then cat functions/package.json; fi
+
+      - name: ⬇️ Install in functions/
+        run: |
+          cd functions
+          if [ -f package-lock.json ]; then
+            npm ci
+          else
+            npm install
           fi
 
       - name: 🌐 Deploy Hosting + Functions + Rules
