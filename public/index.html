@@ -172,54 +172,7 @@
     </button>
   </div>
 
-  <!-- Auth logic for home page (JS gating) -->
-  <script type="module">
-    // Firebase auth API via window.fb from /auth/firebase.js
-    const {
-      auth, onAuthStateChanged, GoogleAuthProvider,
-      signInWithPopup, signOut
-    } = window.fb;
-
-    const authBtn     = document.getElementById('authBtn');
-    const kidsLink    = document.querySelector('a[href="/kids/"]');
-    const parentsLink = document.querySelector('a[href="/parents/"]');
-
-    // Reflect sign-in state in the button
-    onAuthStateChanged(auth, (user) => {
-      const signedIn = !!user;
-      authBtn.textContent = signedIn ? "Account" : "Sign in";
-      authBtn.dataset.signedIn = signedIn;
-    });
-
-    // Auth button logic
-    authBtn?.addEventListener('click', async () => {
-      const signedIn = authBtn.dataset.signedIn === "true";
-      if (!signedIn) {
-        try {
-          await signInWithPopup(auth, new GoogleAuthProvider());
-        } catch (e) {
-          console.warn("Sign-in canceled or failed", e);
-        }
-      } else {
-        // Option: send to /account/ (if you have it), or just sign out:
-        if (confirm("Sign out of Tiny Steps?")) await signOut(auth);
-      }
-    });
-
-    // Gently gate links (actual enforcement on the page itself)
-    function protect(linkEl) {
-      if (!linkEl) return;
-      linkEl.addEventListener('click', (e) => {
-        if (!auth.currentUser) {
-          e.preventDefault();
-          alert("Please sign in to continue.");
-          authBtn?.click();
-        }
-      });
-    }
-    protect(kidsLink);
-    protect(parentsLink);
-  </script>
+ 
 </body>
 </html>
 
