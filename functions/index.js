@@ -1,100 +1,46 @@
-import * as functions from "firebase-functions";
-import admin from "firebase-admin";
+// ===============================
+// Tiny Steps — Admin Functions
+// ===============================
+import { initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { onCall } from "firebase-functions/v2/https";
 
-if (!admin.apps.length) admin.initializeApp();
+initializeApp();
 
-// Guard: only signed-in users with custom claim role === 'admin'
-function assertAdmin(context) {
-  if (!context.auth || context.auth.token.role !== "admin") {
-    throw new functions.https.HttpsError("permission-denied", "Admins only.");
-  }
-}
-
-/**
- * adminCreateUser({ email, password, displayName, role })
- * Creates an Auth user, sets custom claim, writes /users/{uid}
- */
-export const adminCreateUser = functions.https.onCall(async (data, context) => {
-  assertAdmin(context);
-  const { email, password, displayName = "", role } = data || {};
-  if (!email || !password || !role) {
-    throw new functions.https.HttpsError("invalid-argument", "email, password, role required");
-  }
-
-  const user = await admin.auth().createUser({ email, password, displayName });
-  await admin.auth().setCustomUserClaims(user.uid, { role });
-
-  await admin.firestore().doc(`users/${user.uid}`).set({
-    email,
-    displayName,
-    role,
-    createdAt: admin.firestore.FieldValue.serverTimestamp(),
-    createdBy: context.auth.uid
-  }, { merge: true });
-
-  return { uid: user.uid, email, role };
-});
-
-/**
- * adminListUsers({ pageToken })
- * Returns { users:[{uid,email,displayName,role,disabled}], nextPageToken }
- */
-export const adminListUsers = functions.https.onCall(async (data, context) => {
-  assertAdmin(context);
-  const pageToken = data?.pageToken || undefined;
-
-  const res = await admin.auth().listUsers(1000, pageToken);
-  const users = await Promise.all(res.users.map(async (u) => {
-    const claimsRole = (u.customClaims && u.customClaims.role) || "";
-    let displayName = u.displayName || "";
-    try {
-      const snap = await admin.firestore().doc(`users/${u.uid}`).get();
-      if (snap.exists) displayName = snap.data().displayName || displayName;
-    } catch {}
-    return {
+// List users (paged)
+export const adminListUsers = onCall({ region: "asia-south1" }, async (req) => {
+  const { pageToken } = req.data || {};
+  const result = await getAuth().listUsers(50, pageToken || undefined);
+  return {
+    users: result.users.map(u => ({
       uid: u.uid,
-      email: u.email || "",
-      displayName,
-      role: claimsRole,
-      disabled: !!u.disabled
-    };
-  }));
-
-  return { users, nextPageToken: res.pageToken || null };
+      email: u.email || '',
+      displayName: u.displayName || '',
+      role: u.customClaims?.role || '',
+      disabled: u.disabled || false,
+    })),
+    nextPageToken: result.pageToken || null,
+  };
 });
 
-/** adminSetRole({ uid, role }) */
-export const adminSetRole = functions.https.onCall(async (data, context) => {
-  assertAdmin(context);
-  const { uid, role } = data || {};
-  if (!uid || !role) {
-    throw new functions.https.HttpsError("invalid-argument", "uid, role required");
-  }
-  await admin.auth().setCustomUserClaims(uid, { role });
-  await admin.firestore().doc(`users/${uid}`).set({ role }, { merge: true });
+// Create new user
+export const adminCreateUser = onCall({ region: "asia-south1" }, async (req) => {
+  const { email, password, displayName, role } = req.data;
+  const user = await getAuth().createUser({ email, password, displayName });
+  if (role) await getAuth().setCustomUserClaims(user.uid, { role });
+  return { email: user.email, role };
+});
+
+// Set user role
+export const adminSetRole = onCall({ region: "asia-south1" }, async (req) => {
+  const { uid, role } = req.data;
+  await getAuth().setCustomUserClaims(uid, { role });
   return { ok: true };
 });
 
-/** adminDisableUser({ uid, disabled }) */
-export const adminDisableUser = functions.https.onCall(async (data, context) => {
-  assertAdmin(context);
-  const { uid, disabled } = data || {};
-  if (!uid || typeof disabled !== "boolean") {
-    throw new functions.https.HttpsError("invalid-argument", "uid, disabled(boolean) required");
-  }
-  await admin.auth().updateUser(uid, { disabled });
-  return { ok: true };
-});
-
-/* --- TEMP ONE-TIME PROMOTION (delete after use) ---
-   Call this once to give YOUR account the admin claim.
------------------------------------------------------ */
-export const promoteMeOnce = functions.https.onCall(async (data, context) => {
-  const { uid, key } = data || {};
-  if (!context.auth) throw new functions.https.HttpsError("permission-denied", "Sign in first.");
-  if (key !== "CHANGE_THIS_AND_DELETE_FUNCTION_AFTER") {
-    throw new functions.https.HttpsError("permission-denied", "Bad key.");
-  }
-  await admin.auth().setCustomUserClaims(uid || context.auth.uid, { role: "admin" });
+// Enable / disable user
+export const adminDisableUser = onCall({ region: "asia-south1" }, async (req) => {
+  const { uid, disabled } = req.data;
+  await getAuth().updateUser(uid, { disabled });
   return { ok: true };
 });
