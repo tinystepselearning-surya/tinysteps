@@ -19,6 +19,26 @@ const firebaseConfig = {
 };
 
 const app  = initializeApp(firebaseConfig);
+
+// --- App Check (reCAPTCHA v3) ---
+import {
+  initializeAppCheck,
+  ReCaptchaV3Provider
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
+
+// Your public reCAPTCHA v3 SITE key
+const RECAPTCHA_SITE_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc";
+
+try {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+    isTokenAutoRefreshEnabled: true
+  });
+  console.log("App Check initialized (reCAPTCHA v3)");
+} catch (e) {
+  console.warn("App Check init failed:", e);
+}
+
 const auth = getAuth(app);
 const functions = getFunctions(app, "asia-south1");
 
