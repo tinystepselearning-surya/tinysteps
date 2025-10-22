@@ -1,20 +1,29 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
+
     function isAdmin() {
       return request.auth != null && request.auth.token.role == 'admin';
     }
-    function isSelf(uid) {
-      return request.auth != null && request.auth.uid == uid;
-    }
 
+    // Admin-only user profiles (phone, dob, role mirror)
     match /users/{uid} {
-      // Admins can read/write everything. Users can read their own doc.
-      allow read: if isAdmin() || isSelf(uid);
-      allow write: if isAdmin(); // users can't edit; only admins via callables
+      allow read, write: if isAdmin();
     }
 
-    match /{document=**} {
+    // Parent can manage their own kids; admin can manage any
+    match /families/{parentUid}/kids/{kidId} {
+      allow read, write: if isAdmin() || (request.auth != null && request.auth.uid == parentUid);
+    }
+
+    // Username mapping: never writable by clients; readable if you want to enable client-side lookups
+    match /usernames/{username} {
+      allow read: if isAdmin();         // or `if request.auth != null` if you prefer
+      allow write: if false;            // written only by Admin SDK in Cloud Functions
+    }
+
+    // Deny everything else
+    match /{doc=**} {
       allow read, write: if false;
     }
   }
