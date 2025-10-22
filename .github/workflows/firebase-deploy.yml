@@ -18,7 +18,7 @@ jobs:
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
 
-      - name: 🟢 Node 20 (required by Firebase CLI v14+)
+      - name: 🟢 Use Node 20
         uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -26,14 +26,31 @@ jobs:
       - name: 🔧 Install Firebase CLI
         run: npm i -g firebase-tools
 
-      - name: ⛓️ Set credentials path for firebase-tools
+      - name: ⛓️ Export creds path for firebase-tools
         run: echo "GOOGLE_APPLICATION_CREDENTIALS=${{ steps.auth.outputs.credentials_file_path }}" >> $GITHUB_ENV
 
-      - name: 📦 Install Functions deps (if present)
+      - name: 🧭 Show repo tree (debug)
+        run: |
+          ls -la
+          echo "--- functions ---"
+          ls -la functions || true
+          if [ -f functions/package.json ]; then cat functions/package.json; fi
+
+      - name: 📦 Install Functions deps (ci if lock, else install)
         run: |
           if [ -f functions/package.json ]; then
             cd functions
-            npm ci
+            if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+              echo "Using npm ci (lockfile found)"
+              npm ci --no-audit --no-fund
+            else
+              echo "No lockfile found → using npm install"
+              npm install --no-audit --no-fund
+              # (optional) create a lockfile for next runs
+              npm install --package-lock-only --no-audit --no-fund || true
+            fi
+          else
+            echo "No functions/package.json found, skipping install."
           fi
 
       - name: 🔥 Deploy Hosting + Functions + Firestore rules
