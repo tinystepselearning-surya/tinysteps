@@ -175,8 +175,10 @@ function renderTable(list){
   const q  = ($('#searchInput')?.value || '').trim().toLowerCase();
   const rf = $('#roleFilter')?.value || '';
   const filtered = list.filter(u => {
-    const hit = (u.email || '').toLowerCase().includes(q) ||
-                (u.displayName || '').toLowerCase().includes(q);
+   const hit = (u.email || '').toLowerCase().includes(q) ||
+            (u.displayName || '').toLowerCase().includes(q) ||
+            (u.username || '').toLowerCase().includes(q);
+
     const roleOk = !rf || u.role === rf;
     return hit && roleOk;
   });
@@ -194,14 +196,16 @@ function renderTable(list){
   for (const u of filtered){
     const tr = document.createElement('tr');
     tr.innerHTML = `
-      <td>${escapeHtml(u.displayName || '')}</td>
-      <td>${escapeHtml(u.email || '')}</td>
-      <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
-      <td>${escapeHtml(u.phone || '')}</td>
-      <td>${escapeHtml(u.dob || '')}</td>
-      <td>${u.disabled ? '<span class="muted">disabled</span>' : 'active'}</td>
-      <td class="actions"></td>
-    `;
+  <td>${escapeHtml(u.displayName || '')}</td>
+  <td>${escapeHtml(u.email || '')}</td>
+  <td>${escapeHtml(u.username || '')}</td> <!-- NEW -->
+  <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
+  <td>${escapeHtml(u.phone || '')}</td>
+  <td>${escapeHtml(u.dob || '')}</td>
+  <td>${u.disabled ? '<span class="muted">disabled</span>' : 'active'}</td>
+  <td class="actions"></td>
+`;
+
     const actions = $('.actions', tr);
 
     const btnRole  = button('Role');
@@ -248,7 +252,7 @@ function updatePager(){
 
 async function refreshUsers(){
   const tbody = $('#usersTbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="muted">Loading…</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
   try {
     pageToken = null;
     currUsers = await fetchUsers(null);
@@ -256,7 +260,7 @@ async function refreshUsers(){
     updatePager();
   } catch (err) {
     const msg = errMsg(err);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="muted">❌ ${escapeHtml(msg)}</td></tr>`;
+    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="muted">❌ ${escapeHtml(msg)}</td></tr>`;
   }
 }
 
