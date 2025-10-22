@@ -7,7 +7,7 @@ window.addEventListener('load', () => {
   document.body.classList.add('loaded');
 });
 document.addEventListener('click', (ev) => {
-  const a = ev.target.closest('a[href]');
+  const a = ev.target.closest?.('a[href]');
   if (!a) return;
   if (a.target === '_blank' || a.getAttribute('href').startsWith('#')) return;
   ev.preventDefault();
@@ -26,8 +26,8 @@ if (y) y.textContent = new Date().getFullYear();
 function ensureHeroBG() {
   const bg = document.querySelector('.hero-bg');
   if (!bg) return;
-  const styleBG = bg.style.backgroundImage;
-  const computedBG = getComputedStyle(bg).backgroundImage;
+  const styleBG = bg.style.backgroundImage || '';
+  const computedBG = (getComputedStyle(bg).backgroundImage || '');
   if (!styleBG.includes('url(') && !computedBG.includes('url(')) {
     bg.style.backgroundImage = "url('./assets/images/mainbg.jpg')";
   }
@@ -46,17 +46,17 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
     if (ticking) return;
     ticking = true;
     requestAnimationFrame(() => {
-      const y = window.scrollY || 0;
+      const sy = window.scrollY || 0;
 
-      if (header) header.classList.toggle('scrolled', y > 20);
+      if (header) header.classList.toggle('scrolled', sy > 20);
 
       if (bg && !prefersReduced) {
-        bg.style.transform = `scale(${1 + y / 4000}) translateY(${y * 0.15}px)`;
+        bg.style.transform = `scale(${1 + sy / 4000}) translateY(${sy * 0.15}px)`;
       }
 
       if (heroText && !prefersReduced) {
         const fadePoint = 250;
-        const op = Math.max(0, 1 - y / fadePoint);
+        const op = Math.max(0, 1 - sy / fadePoint);
         heroText.style.opacity = op.toFixed(2);
       }
 
@@ -75,8 +75,9 @@ if ('IntersectionObserver' in window && !prefersReduced) {
   const io = new IntersectionObserver((entries) => {
     entries.forEach((entry) => {
       if (!entry.isIntersecting) return;
-      const i = [...entry.target.parentElement.children].indexOf(entry.target);
-      entry.target.style.transitionDelay = i * 90 + 'ms';
+      const parent = entry.target.parentElement || document.body;
+      const i = Array.from(parent.children).indexOf(entry.target);
+      entry.target.style.transitionDelay = (i >= 0 ? i : 0) * 90 + 'ms';
       entry.target.classList.add('visible');
       io.unobserve(entry.target);
     });
@@ -92,7 +93,7 @@ if ('IntersectionObserver' in window && !prefersReduced) {
   if (!h1) return;
   const cssTypingApplied = getComputedStyle(h1).borderRightStyle !== 'none';
   if (cssTypingApplied) return;
-  const text = h1.textContent.trim();
+  const text = (h1.textContent || '').trim();
   h1.textContent = '';
   let i = 0;
   (function tick() {
@@ -177,6 +178,7 @@ setTimeout(maybeStartFlash, 3200);
   }, { threshold: 0.15 });
   sections.forEach((s) => io.observe(s));
 })();
+
 /* ---------- Momentum / Inertia Scroll (desktop-only, safe for fixed UI) ---------- */
 (() => {
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -196,7 +198,6 @@ setTimeout(maybeStartFlash, 3200);
   scrollContainer.style.willChange = 'transform';
 
   const setBodyHeight = () => {
-    // Use scrollHeight to capture full document height accurately
     document.body.style.height = scrollContainer.scrollHeight + 'px';
   };
   setBodyHeight();
@@ -211,10 +212,85 @@ setTimeout(maybeStartFlash, 3200);
   function smoothScroll() {
     const target = window.scrollY;
     current += (target - current) * ease;
-    // translate only the content wrapper; fixed elements remain pinned to viewport
     scrollContainer.style.transform = `translate3d(0, ${-current}px, 0)`;
     requestAnimationFrame(smoothScroll);
   }
   smoothScroll();
 })();
 
+/* ===================================================================== */
+/* =======================  NEW: Lead form handler  ===================== */
+/* ===================================================================== */
+(() => {
+  const form = document.getElementById('leadForm');
+  if (!form) return;
+
+  const nameEl = document.getElementById('leadName');
+  const ageEl = document.getElementById('leadAge');
+  const emailEl = document.getElementById('leadEmail');
+  const phoneEl = document.getElementById('leadPhone');
+  const submitBtn = document.getElementById('leadSubmit');
+  const msgEl = document.getElementById('leadMsg');
+
+  function setMsg(t) { if (msgEl) msgEl.textContent = t || ''; }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+
+    const name = (nameEl?.value || '').trim();
+    const age = (ageEl?.value || '').trim();
+    const email = (emailEl?.value || '').trim();
+    const phone = (phoneEl?.value || '').trim();
+
+    // Minimal client-side validation
+    if (!name || !age || !email || !phone) {
+      setMsg('Please fill all the fields.');
+      return;
+    }
+
+    // Disable button during "submit"
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Sending…';
+    }
+    setMsg('Opening WhatsApp…');
+
+    try {
+      // Prefill WhatsApp message (no backend dependency)
+      const text =
+        `Hello TinySteps!%0A` +
+        `I’d like to book a free trial.%0A%0A` +
+        `Parent: ${encodeURIComponent(name)}%0A` +
+        `Child Age: ${encodeURIComponent(age)}%0A` +
+        `Email: ${encodeURIComponent(email)}%0A` +
+        `Phone: ${encodeURIComponent(phone)}%0A`;
+      const waUrl = `https://wa.me/919618398383?text=${text}`;
+
+      // Open in a new tab/window
+      window.open(waUrl, '_blank', 'noopener');
+
+      setMsg('Thanks! We opened WhatsApp with your details.');
+      form.reset();
+      // small UX: restore button label after a moment
+      setTimeout(() => { if (submitBtn) submitBtn.textContent = 'Book a Free Trial'; }, 1200);
+    } catch (_) {
+      setMsg('Could not open WhatsApp. Please try again.');
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
+    }
+  });
+})();
+
+/* ===================================================================== */
+/* ===================  NEW: Auth button navigation  ==================== */
+/* ===================================================================== */
+(() => {
+  const authBtn = document.getElementById('authBtn');
+  if (!authBtn) return;
+
+  // Keep text as “Sign in”; clicking takes users to the admin login page.
+  // (Public site doesn’t load Firebase to keep CSP clean & fast.)
+  authBtn.addEventListener('click', () => {
+    window.location.href = '/admin/login.html';
+  });
+})();
