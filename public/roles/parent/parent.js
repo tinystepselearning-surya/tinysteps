@@ -1,23 +1,47 @@
 import { auth } from "/shared/firebase-init.js";
-import { signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 import { mountRoleGuard } from "/shared/guard.js";
 
-const $ = (s, r=document)=>r.querySelector(s);
-$('#signOutBtn')?.addEventListener('click', async ()=> { await signOut(auth); location.href="/admin/login.html"; });
+const functions = getFunctions(undefined, "asia-south1");
+const listKids = httpsCallable(functions, "parentListKids");
+const addKid   = httpsCallable(functions, "parentAddKid");
 
-const welcome = $('#welcome');
-const progressList = $('#progressList');
-const scheduleList = $('#scheduleList');
+const kidsSelect = document.getElementById("kidsSelect");
+const addBtn = document.getElementById("addKidBtn");
 
-function setList(el, items){ el.textContent=""; items.forEach(x=>{ const li=document.createElement('li'); li.textContent=x; el.appendChild(li);}); if(!items.length) el.textContent="Nothing yet."; }
+function renderKids(items){
+  kidsSelect.innerHTML = "";
+  if (!items.length){
+    const opt = document.createElement("option");
+    opt.textContent = "No kids yet";
+    opt.value = "";
+    kidsSelect.appendChild(opt);
+    kidsSelect.disabled = true;
+    return;
+  }
+  kidsSelect.disabled = false;
+  items.forEach(k=>{
+    const opt = document.createElement("option");
+    opt.value = k.id;
+    opt.textContent = k.displayName;
+    kidsSelect.appendChild(opt);
+  });
+}
 
 mountRoleGuard({
-  allow: ["parent", "admin"],
-  onReady: ({ user, role }) => {
-    welcome.textContent = `Welcome ${user.displayName || user.email} (${role})`;
-    setList(progressList, ["CVC blending ✅", "Digraphs: ch, sh → in progress"]);
-    setList(scheduleList, ["Tue 5:00 PM – Phonics", "Thu 6:15 PM – Reading"]);
-  },
-  onBlocked: () => { location.href="/admin/login.html"; }
+  allow: ["parent","admin"],
+  onReady: async ({ user }) => {
+    const { data } = await listKids({ parentUid: user.uid });
+    renderKids(data || []);
+  }
 });
 
+// Add kid (simple)
+addBtn?.addEventListener("click", async ()=>{
+  const name = prompt("Kid name?");
+  if (!name) return;
+  const parentUid = auth.currentUser?.uid;
+  await addKid({ parentUid, displayName: name });
+  const { data } = await listKids({ parentUid });
+  renderKids(data || []);
+});
