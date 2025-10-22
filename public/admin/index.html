@@ -59,33 +59,48 @@
       </div>
       <form id="createUserForm" class="form-grid" autocomplete="off">
         <label>Name
-          <input name="displayName" class="input" required />
-        </label>
-        <label>Email
-          <input name="email" type="email" class="input" required />
-        </label>
-        <label>Username (optional)
-  <input name="username" class="input" placeholder="e.g. ved.r" />
+  <input name="displayName" class="input" autocomplete="name" required />
 </label>
 
-        <label>Password
-          <input name="password" type="password" class="input" required />
-        </label>
-        <label>Role
-          <select name="role" class="input" required>
-            <option>admin</option>
-            <option>rm</option>
-            <option>teacher</option>
-            <option>parent</option>
-            <option>kid</option>
-          </select>
-        </label>
-        <label>Phone
-          <input name="phone" class="input" placeholder="+91..." />
-        </label>
-        <label>Date of Birth
-          <input name="dob" class="input" type="date" />
-        </label>
+<label>Email
+  <input name="email" type="email" class="input" autocomplete="email" required />
+</label>
+
+<label>Username (optional)
+  <input
+    name="username"
+    class="input"
+    placeholder="e.g. ved.r"
+    pattern="^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$"
+    title="3–20 characters. Use lowercase letters, numbers, dot, or underscore. No leading/trailing dot and no double dots."
+    inputmode="latin"
+    autocapitalize="none"
+    spellcheck="false"
+  />
+</label>
+
+<label>Password
+  <input name="password" type="password" class="input" autocomplete="new-password" required />
+</label>
+
+<label>Role
+  <select name="role" class="input" required>
+    <option>admin</option>
+    <option>rm</option>
+    <option>teacher</option>
+    <option>parent</option>
+    <option>kid</option>
+  </select>
+</label>
+
+<label>Phone
+  <input name="phone" class="input" placeholder="+91..." autocomplete="tel" inputmode="tel" />
+</label>
+
+<label>Date of Birth
+  <input name="dob" class="input" type="date" autocomplete="bday" />
+</label>
+
 
         <div style="grid-column:1 / -1" class="row gap">
           <button class="btn primary" type="submit">Create user</button>
