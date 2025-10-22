@@ -1,5 +1,4 @@
-# .github/workflows/deploy.yml
-name: Deploy to Firebase (Hosting + Functions)
+name: Deploy to Firebase
 
 on:
   push:
@@ -8,37 +7,37 @@ on:
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
       - name: 🔄 Checkout
         uses: actions/checkout@v4
 
-      - name: 🔐 Auth to Google
+      - name: 🔐 Auth to Google Cloud
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.FIREBASE_SERVICE_ACCOUNT_KEY }}
 
-      - name: 🟢 Use Node 20 (required by Firebase CLI v14)
+      - name: 🟢 Node 20 (required by Firebase CLI v14+)
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      - name: 🚀 Install Firebase CLI
-        run: npm install -g firebase-tools
+      - name: 🔧 Install Firebase CLI
+        run: npm i -g firebase-tools
 
-      - name: 🧭 Show repo tree (debug)
+      - name: ⛓️ Set credentials path for firebase-tools
+        run: echo "GOOGLE_APPLICATION_CREDENTIALS=${{ steps.auth.outputs.credentials_file_path }}" >> $GITHUB_ENV
+
+      - name: 📦 Install Functions deps (if present)
         run: |
-          ls -la
-          echo "--- functions ---"
-          ls -la functions || true
-          if [ -f functions/package.json ]; then cat functions/package.json; fi
+          if [ -f functions/package.json ]; then
+            cd functions
+            npm ci
+          fi
 
-      - name: ⬇️ Install deps in functions/
-        if: ${{ hashFiles('functions/package-lock.json') != '' }}
-        run: |
-          cd functions
-          npm ci
-
-      - name: 🔥 Deploy Hosting + Functions + Rules
+      - name: 🔥 Deploy Hosting + Functions + Firestore rules
         run: |
           firebase --version
-          firebase deploy --only hosting,functions,firestore:rules --project tinystepselearning-surya --non-interactive
+          firebase deploy --only hosting,functions,firestore:rules \
+            --project tinystepselearning-surya --non-interactive
