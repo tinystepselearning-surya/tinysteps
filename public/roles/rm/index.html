@@ -1,1 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Tiny Steps — RM</title>
+  <meta name="robots" content="noindex,nofollow"/>
+  <link rel="stylesheet" href="/shared/ui.css"/>
+  <link rel="stylesheet" href="./rm.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="logo-circle">TS</div><span>Relationship Manager</span></div>
+    <div><button id="signOutBtn" class="btn">Sign out</button></div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h1>RM Dashboard</h1>
+      <p class="muted" id="welcome">Loading…</p>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Leads</h2>
+          <ul id="leadsList" class="muted">Loading…</ul>
+        </div>
+        <div class="card">
+          <h2>Follow-ups Today</h2>
+          <ul id="followupsList" class="muted">Loading…</ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/shared/firebase-init.js"></script>
+  <script type="module" src="/shared/guard.js"></script>
+  <script type="module" src="./rm.js"></script>
+</body>
+</html>
 
