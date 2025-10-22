@@ -3,11 +3,8 @@
 // ===============================
 import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import {
-  getAuth,
-  onAuthStateChanged,
-  getIdTokenResult,
-  signOut as fbSignOut,
-  sendPasswordResetEmail
+  getAuth, onAuthStateChanged, getIdTokenResult,
+  signOut as fbSignOut, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 
@@ -31,20 +28,23 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const toastEl   = $('#toast');
 const roleModal = $('#roleModal');
 
+// SAFE text setter (replaces invalid “el?.textContent = …”)
+function setText(el, v){ if (el) el.textContent = String(v); }
+
 function toast(msg){
   if (!toastEl) return;
-  toastEl.textContent = msg;
+  setText(toastEl, msg);
   toastEl.classList.add('show');
   clearTimeout(toastEl._t);
   toastEl._t = setTimeout(()=> toastEl.classList.remove('show'), 2400);
 }
 
-// Light mode toggle
+// Optional: light mode
 const root = document.documentElement;
 const darkToggle = $('#darkToggle');
-function setMode(light){ 
-  root.classList.toggle('light', light); 
-  if (darkToggle) darkToggle.setAttribute('aria-pressed', String(light)); 
+function setMode(light){
+  root.classList.toggle('light', light);
+  if (darkToggle) darkToggle.setAttribute('aria-pressed', String(light));
 }
 setMode(localStorage.getItem('ts-mode') === 'light');
 darkToggle?.addEventListener('click', ()=>{
@@ -53,36 +53,26 @@ darkToggle?.addEventListener('click', ()=>{
   localStorage.setItem('ts-mode', next ? 'light' : 'dark');
 });
 
-// ---------- Auth guard ----------
+// ---------- Auth guard: Admin-only ----------
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.href = '/admin/login.html'; return; }
-  try {
-    const token = await getIdTokenResult(user, true);
-    if (token.claims.role !== 'admin') {
-      await fbSignOut(auth);
-      alert('Admin access only.');
-      window.location.href = '/admin/login.html';
-      return;
-    }
-    // Only load data after we know user is admin
-    await refreshUsers();
-  } catch (e) {
-    console.error(e);
-    toast('Auth error');
+  const token = await getIdTokenResult(user, true);
+  if (token.claims.role !== 'admin') {
+    await fbSignOut(auth);
+    alert('Admin access only.');
+    window.location.href = '/';
+    return;
   }
+  // Load only after admin verified
+  await refreshUsers();
 });
 
-// Sign out button + global fallback
+// Sign out + global fallback for onclick
 async function doSignOut(){
-  try {
-    await fbSignOut(auth);
-  } finally {
-    window.location.href = '/admin/login.html';
-  }
+  try { await fbSignOut(auth); } finally { window.location.href = '/admin/login.html'; }
 }
 $('#signOutBtn')?.addEventListener('click', doSignOut);
-// Fallback if event listener didn't bind (e.g., partial load)
-window.tsSignOut = doSignOut;
+window.tsSignOut = doSignOut; // fallback
 
 // ---------- Utilities ----------
 function button(label){ const b=document.createElement('button'); b.className='btn ghost'; b.textContent=label; return b; }
@@ -100,24 +90,22 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     password:    f.password.value.trim(),
     role:        f.role.value
   };
-  $('#createStatus').textContent = 'Creating…';
+  setText($('#createStatus'), 'Creating…');
   try {
     const callable = httpsCallable(functions, 'adminCreateUser');
     const { data } = await callable(payload);
-    $('#createStatus').textContent = `✅ Created ${data.email} (${data.role})`;
+    setText($('#createStatus'), `✅ Created ${data.email} (${data.role})`);
     f.reset();
     await refreshUsers();
   } catch (err) {
-    $('#createStatus').textContent = `❌ ${err.message || err.code || 'Failed'}`;
+    setText($('#createStatus'), `❌ ${err.message || err.code || 'Failed'}`);
   }
 });
 
 // ===============================
 // Users table
 // ===============================
-let pageToken = null;
-let nextToken = null;
-let currUsers = [];
+let pageToken = null, nextToken = null, currUsers = [];
 
 async function fetchUsers(token){
   const callable = httpsCallable(functions, 'adminListUsers');
@@ -127,9 +115,9 @@ async function fetchUsers(token){
 }
 
 function renderStats(list){
-  $('#statTotal')?.textContent    = String(list.length);
-  $('#statTeachers')?.textContent = String(list.filter(u => u.role === 'teacher').length);
-  $('#statParents')?.textContent  = String(list.filter(u => u.role === 'parent').length);
+  setText($('#statTotal'),    list.length);
+  setText($('#statTeachers'), list.filter(u => u.role === 'teacher').length);
+  setText($('#statParents'),  list.filter(u => u.role === 'parent').length);
 }
 
 function renderTable(list){
@@ -183,7 +171,7 @@ $('#refreshBtn')?.addEventListener('click', refreshUsers);
 $('#searchInput')?.addEventListener('input', ()=> renderTable(currUsers));
 $('#roleFilter')?.addEventListener('change', ()=> renderTable(currUsers));
 
-$('#prevPage')?.addEventListener('click', async ()=>{ /* not implemented */ });
+$('#prevPage')?.addEventListener('click', async ()=>{ /* optional back-paging later */ });
 $('#nextPage')?.addEventListener('click', async ()=>{
   if (!nextToken) return;
   pageToken = nextToken;
@@ -198,7 +186,7 @@ function updatePager(){
   const info = $('#pageInfo');
   if (prev) prev.disabled = true;
   if (next) next.disabled = !nextToken;
-  if (info) info.textContent = nextToken ? 'More available' : 'End';
+  if (info) setText(info, nextToken ? 'More available' : 'End');
 }
 
 async function refreshUsers(){
@@ -211,13 +199,13 @@ async function refreshUsers(){
 }
 
 // ===============================
-// Actions: role / reset / toggle
+// Actions
 // ===============================
 function openRoleModal(user){
-  $('#roleUserEmail')?.textContent = user.email || '';
+  setText($('#roleUserEmail'), user.email || '');
   const sel = $('#roleSelect');
   if (sel) sel.value = user.role || 'parent';
-  if (roleModal) roleModal._uid = user.uid;   // no optional chaining on assignment
+  if (roleModal) roleModal._uid = user.uid; // no optional chaining on assignment
   roleModal?.showModal();
 }
 
