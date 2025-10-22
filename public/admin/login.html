@@ -4,96 +4,43 @@
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Tiny Steps • Admin Login</title>
+
+  <!-- Keep admin login out of search results & caches -->
+  <meta name="robots" content="noindex,nofollow"/>
+  <meta http-equiv="Cache-Control" content="no-store"/>
+  <meta name="color-scheme" content="light dark"/>
+
   <link rel="stylesheet" href="/admin/admin.css"/>
   <link rel="icon" href="/favicon.ico"/>
-
-  <script type="module">
-    // --- Firebase (CDN, modular) ---
-    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-    import {
-      getAuth,
-      signInWithEmailAndPassword,
-      onAuthStateChanged,
-      getIdTokenResult,
-      signOut
-    } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
-
-    // 🔧 Your SDK config
-    const firebaseConfig = {
-      apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
-      authDomain: "tinystepselearning-surya.firebaseapp.com",
-      projectId: "tinystepselearning-surya",
-      storageBucket: "tinystepselearning-surya.appspot.com",
-      messagingSenderId: "449171623883",
-      appId: "1:449171623883:web:2876854df8ec3f78b3704e"
-      // measurementId: "G-4TPT04CQRL"
-    };
-
-    // Init
-    const app  = initializeApp(firebaseConfig);
-    const auth = getAuth(app);
-
-    // Helpers
-    const $    = (s, r=document) => r.querySelector(s);
-    const setText = (el, v) => { if (el) el.textContent = String(v); };
-
-    const form = $('#loginForm');
-    const msg  = $('#msg');
-
-    // If already signed in, allow ONLY admins to proceed to /admin
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) return;
-      try {
-        const t = await getIdTokenResult(user, true);
-        if (t.claims.role === 'admin') {
-          window.location.href = '/admin/';
-        } else {
-          // Non-admin signed in → immediately sign out and push away
-          await signOut(auth);
-          setText(msg, 'Admin access only.');
-          window.location.href = '/';
-        }
-      } catch (e) {
-        // If token read fails, keep user here
-        console.error(e);
-        setText(msg, 'Could not verify admin. Please try again.');
-      }
-    });
-
-    // Email/Password login (no signup here)
-    form?.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      setText(msg, 'Signing in…');
-      const email = form.email.value.trim();
-      const password = form.password.value;
-
-      try {
-        await signInWithEmailAndPassword(auth, email, password);
-        // onAuthStateChanged will handle redirect based on admin claim
-        setText(msg, 'Success! Checking admin access…');
-      } catch (err) {
-        console.error(err);
-        setText(msg, err?.message || 'Login failed');
-      }
-    });
-  </script>
 </head>
 
 <body class="auth-body">
-  <main class="auth-card">
+  <noscript>
+    <div style="padding:12px;background:#fee;border:1px solid #fbb;color:#900;margin:12px;border-radius:8px;">
+      JavaScript is required for the Tiny Steps admin login.
+    </div>
+  </noscript>
+
+  <main class="auth-card" role="main">
     <h1>Admin Login</h1>
     <p class="muted">Only authorized admins can access the dashboard.</p>
 
     <form id="loginForm" class="form-grid" autocomplete="on">
       <label>Email
-        <input class="input" type="email" name="email" autocomplete="username" required>
+        <input id="email" class="input" type="email" name="email" autocomplete="username" required>
       </label>
       <label>Password
-        <input class="input" type="password" name="password" autocomplete="current-password" required>
+        <input id="password" class="input" type="password" name="password" autocomplete="current-password" required>
       </label>
-      <button type="submit" class="btn primary">Sign in</button>
+      <div class="row gap" style="grid-column:1/-1">
+        <button type="submit" class="btn primary">Sign in</button>
+        <a id="pwResetLink" href="#" class="btn ghost">Forgot password?</a>
+      </div>
       <p id="msg" class="status muted" aria-live="polite"></p>
     </form>
   </main>
+
+  <!-- External module only (no inline JS; CSP-compliant) -->
+  <script type="module" src="/admin/login.js"></script>
 </body>
 </html>
