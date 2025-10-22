@@ -1,91 +1,164 @@
 // functions/src/index.ts
 import * as admin from "firebase-admin";
-import { onCall, HttpsError } from "firebase-functions/v2/https";
-import { onRequest } from "firebase-functions/v2/https";
-import corsLib from "cors";
+import {
+  onCall,
+  HttpsError
+} from "firebase-functions/v2/https";
 
 if (!admin.apps.length) admin.initializeApp();
 
-// ====== Common helpers ======
-async function listUsersSlim() {
-  const auth = admin.auth();
-  const result = await auth.listUsers(1000);
-  return result.users.map((u) => ({
-    uid: u.uid,
-    email: u.email || null,
-    disabled: u.disabled,
-    displayName: u.displayName || null,
-    phoneNumber: u.phoneNumber || null
-  }));
-}
+const REGION = "asia-south1";
+const USERS_COLLECTION = "users"; // Firestore doc for profile extras like phone/dob/role
 
+// ---------- helpers ----------
 async function ensureIsAdmin(uid?: string | null) {
-  if (!uid) throw new HttpsError("unauthenticated", "User not signed in.");
-  const user = await admin.auth().getUser(uid);
-  const isAdmin = Boolean((user.customClaims as any)?.isAdmin);
-  if (!isAdmin) throw new HttpsError("permission-denied", "Admins only.");
+  if (!uid) throw new HttpsError("unauthenticated", "Sign in required.");
+  const u = await admin.auth().getUser(uid);
+  const role = (u.customClaims as any)?.role;
+  if (role !== "admin") throw new HttpsError("permission-denied", "Admins only.");
 }
 
-// ====== 1) Callable version (RECOMMENDED) ======
-// App Check + Auth are verified by the platform.
-// Set enforceAppCheck: true. Region: asia-south1.
+function slurpProfileDocData(d: FirebaseFirestore.DocumentSnapshot) {
+  const data = d.exists ? d.data() || {} : {};
+  return {
+    phone: data?.phone ?? null,
+    dob: data?.dob ?? null,
+    role: data?.role ?? null, // we also store role in Firestore for filtering; source of truth is customClaims
+  };
+}
+
+async function userToDTO(u: admin.auth.UserRecord) {
+  const doc = await admin.firestore().doc(`${USERS_COLLECTION}/${u.uid}`).get();
+  const extras = slurpProfileDocData(doc);
+  const cc = (u.customClaims as any) || {};
+  const roleFromClaims = cc.role ?? null;
+
+  return {
+    uid: u.uid,
+    email: u.email ?? null,
+    displayName: u.displayName ?? null,
+    phone: extras.phone ?? u.phoneNumber ?? null,
+    dob: extras.dob ?? null,
+    role: roleFromClaims ?? extras.role ?? null,
+    disabled: !!u.disabled
+  };
+}
+
+// ---------- 1) List users (with pagination) ----------
 export const adminListUsers = onCall(
-  {
-    region: "asia-south1",
-    enforceAppCheck: true,
-    // invoker: "public" // optional; leave public so Firebase handles auth; you can also restrict via IAM
-  },
+  { region: REGION, enforceAppCheck: true },
   async (req) => {
-    // Verify signed-in and admin
     await ensureIsAdmin(req.auth?.uid);
-    const users = await listUsersSlim();
-    return { users };
+
+    const pageToken = (req.data?.pageToken ?? null) as string | null;
+
+    const { users, pageToken: nextPageToken } = await admin.auth().listUsers(1000, pageToken || undefined);
+
+    // Get Firestore extras in parallel
+    const dtos = await Promise.all(users.map(userToDTO));
+
+    return {
+      users: dtos,
+      nextPageToken: nextPageToken || null
+    };
   }
 );
 
-// ====== 2) HTTP version with CORS (OPTIONAL) ======
-// Only needed if you insist on manual fetch() from your site.
-// We still verify App Check token & Auth token manually if you decide to.
-const ALLOWED_ORIGIN = "https://tinystepslearning.com";
-const cors = corsLib({
-  origin: ALLOWED_ORIGIN,
-  credentials: true,
-  allowedHeaders: ["Authorization", "Content-Type", "X-Firebase-AppCheck"],
-  methods: ["POST", "OPTIONS"]
-});
+// ---------- 2) Create user (displayName, email, password, role, phone, dob) ----------
+export const adminCreateUser = onCall(
+  { region: REGION, enforceAppCheck: true },
+  async (req) => {
+    await ensureIsAdmin(req.auth?.uid);
 
-export const adminListUsersHttp = onRequest(
-  { region: "asia-south1" },
-  async (req, res) => {
-    // Handle CORS preflight and headers
-    cors(req, res, async () => {
-      if (req.method === "OPTIONS") {
-        return res.status(204).send("");
-      }
+    const {
+      displayName,
+      email,
+      password,
+      role = "parent",
+      phone = null,
+      dob = null
+    } = req.data || {};
 
-      try {
-        // (Optional) Verify Firebase ID token if you send Authorization: Bearer <idToken>
-        // const authHeader = req.headers.authorization || "";
-        // const idToken = authHeader.startsWith("Bearer ") ? authHeader.slice(7) : null;
-        // if (!idToken) return res.status(401).json({ error: "unauthenticated" });
-        // const decoded = await admin.auth().verifyIdToken(idToken);
-        // await ensureIsAdmin(decoded.uid);
+    if (!email || !password) {
+      throw new HttpsError("invalid-argument", "email and password are required.");
+    }
 
-        // (Optional) Verify App Check if you want strict checks on HTTP:
-        // const appCheckToken = req.header("X-Firebase-AppCheck");
-        // if (!appCheckToken) return res.status(401).json({ error: "missing-appcheck" });
-        // await admin.appCheck().verifyToken(appCheckToken);
-
-        // For parity with callable example, still require admin:
-        // Remove the two blocks above only if you truly don't want to verify here.
-        return res.status(403).json({ error: "forbidden", message: "Use Callable or implement token verification." });
-
-        // If you enable verification above and want to return users, use:
-        // const users = await listUsersSlim();
-        // return res.status(200).json({ users });
-      } catch (e: any) {
-        return res.status(500).json({ error: "internal", message: e?.message || String(e) });
-      }
+    const newUser = await admin.auth().createUser({
+      email,
+      password,
+      displayName: displayName || undefined
     });
+
+    // set role as a custom claim
+    await admin.auth().setCustomUserClaims(newUser.uid, { role });
+
+    // store extra fields in Firestore
+    await admin.firestore().doc(`${USERS_COLLECTION}/${newUser.uid}`).set(
+      { phone, dob, role },
+      { merge: true }
+    );
+
+    const dto = await userToDTO(await admin.auth().getUser(newUser.uid));
+    return dto;
+  }
+);
+
+// ---------- 3) Set role (custom claim) ----------
+export const adminSetRole = onCall(
+  { region: REGION, enforceAppCheck: true },
+  async (req) => {
+    await ensureIsAdmin(req.auth?.uid);
+
+    const { uid, role } = req.data || {};
+    if (!uid || !role) throw new HttpsError("invalid-argument", "uid and role are required.");
+
+    // Update custom claims
+    await admin.auth().setCustomUserClaims(uid, { role });
+
+    // Mirror in Firestore (optional but handy for filters)
+    await admin.firestore().doc(`${USERS_COLLECTION}/${uid}`).set({ role }, { merge: true });
+
+    return { ok: true };
+  }
+);
+
+// ---------- 4) Disable/Enable user ----------
+export const adminDisableUser = onCall(
+  { region: REGION, enforceAppCheck: true },
+  async (req) => {
+    await ensureIsAdmin(req.auth?.uid);
+
+    const { uid, disabled } = req.data || {};
+    if (!uid || typeof disabled !== "boolean") {
+      throw new HttpsError("invalid-argument", "uid and disabled(boolean) required.");
+    }
+
+    await admin.auth().updateUser(uid, { disabled });
+    return { ok: true };
+  }
+);
+
+// ---------- 5) Update profile (displayName, phone, dob) ----------
+export const adminUpdateProfile = onCall(
+  { region: REGION, enforceAppCheck: true },
+  async (req) => {
+    await ensureIsAdmin(req.auth?.uid);
+
+    const { uid, displayName, phone, dob } = req.data || {};
+    if (!uid) throw new HttpsError("invalid-argument", "uid is required.");
+
+    if (typeof displayName === "string" && displayName.trim()) {
+      await admin.auth().updateUser(uid, { displayName: displayName.trim() });
+    }
+
+    const patch: Record<string, any> = {};
+    if (typeof phone === "string") patch.phone = phone.trim();
+    if (typeof dob === "string") patch.dob = dob;
+
+    if (Object.keys(patch).length) {
+      await admin.firestore().doc(`${USERS_COLLECTION}/${uid}`).set(patch, { merge: true });
+    }
+
+    return { ok: true };
   }
 );
