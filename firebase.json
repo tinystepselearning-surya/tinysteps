@@ -8,6 +8,12 @@
       { "source": "!/@(css|js|images|img|fonts)/**", "destination": "/index.html" }
     ],
     "headers": [
+      { "source": "/admin/*.js", "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300" }
+      ]},
+      { "source": "/admin/*.css", "headers": [
+        { "key": "Cache-Control", "value": "public, max-age=300" }
+      ]},
       {
         "source": "**/*.@(css|js)",
         "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }]
@@ -22,4 +28,3 @@
     ]
   }
 }
-
