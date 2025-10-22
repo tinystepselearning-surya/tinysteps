@@ -124,6 +124,7 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     role:        f.role.value,
     phone:       (f.phone?.value || '').trim(),
     dob:         f.dob?.value || ''
+    username:    (f.username?.value || '').trim() || null
   };
   setText($('#createStatus'), 'Creating…');
   try {
