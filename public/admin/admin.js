@@ -76,16 +76,17 @@ darkToggle?.addEventListener('click', ()=>{
 // ---------- Auth guard: Admin-only ----------
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.href = '/admin/login.html'; return; }
-  const token = await getIdTokenResult(user, true);
+  // Force refresh to pull latest custom claims after role changes
+  const token = await getIdTokenResult(user, /*forceRefresh=*/true);
   if (token.claims.role !== 'admin') {
     await fbSignOut(auth);
     alert('Admin access only.');
     window.location.href = '/';
     return;
   }
-  // Load only after admin verified
   await refreshUsers();
 });
+
 
 // Sign out + global fallback for onclick
 async function doSignOut(){
@@ -275,25 +276,32 @@ $('#roleSave')?.addEventListener('click', async (e)=>{
 
 async function resetPassword(user){
   try{
+    if (!user?.email) throw new Error("No email on this account.");
     await sendPasswordResetEmail(auth, user.email);
     toast('Password reset email sent');
   } catch(err){
-  const msg = errMsg(err);
-  toast(msg);
-}
+    const msg = errMsg(err);
+    toast(msg);
+  }
 }
 
+
 async function toggleDisable(user){
+  const btn = event?.currentTarget; // if you call from a click handler
   try{
+    if (btn) btn.disabled = true;
     const callable = httpsCallable(functions, 'adminDisableUser');
     await callable({ uid: user.uid, disabled: !user.disabled });
     toast(user.disabled ? 'User enabled' : 'User disabled');
     await refreshUsers();
   } catch(err){
-  const msg = errMsg(err);
-  toast(msg);
+    const msg = errMsg(err);
+    toast(msg);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
 }
-}
+
 
 // ----- Edit profile (displayName, phone, dob) -----
 function openEditModal(u){
