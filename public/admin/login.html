@@ -26,16 +26,37 @@
     <p class="muted">Only authorized admins can access the dashboard.</p>
 
     <form id="loginForm" class="form-grid" autocomplete="on">
-      <label>Email
-        <input id="email" class="input" type="email" name="email" autocomplete="username" required>
+      <label>Email or Username
+        <input
+          id="email"
+          class="input"
+          type="text"
+          name="email"
+          autocomplete="username"
+          autocapitalize="none"
+          spellcheck="false"
+          inputmode="email"
+          required
+          autofocus
+        >
       </label>
+
       <label>Password
-        <input id="password" class="input" type="password" name="password" autocomplete="current-password" required>
+        <input
+          id="password"
+          class="input"
+          type="password"
+          name="password"
+          autocomplete="current-password"
+          required
+        >
       </label>
+
       <div class="row gap" style="grid-column:1/-1">
         <button type="submit" class="btn primary">Sign in</button>
         <a id="pwResetLink" href="#" class="btn ghost">Forgot password?</a>
       </div>
+
       <p id="msg" class="status muted" aria-live="polite"></p>
     </form>
   </main>
