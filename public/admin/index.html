@@ -4,10 +4,23 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Tiny Steps — Admin</title>
+
+  <!-- Keep admin pages out of search results -->
+  <meta name="robots" content="noindex, nofollow" />
+  <!-- Avoid caching sensitive admin UI -->
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <meta name="color-scheme" content="light dark" />
+
   <link rel="stylesheet" href="/admin/admin.css" />
   <link rel="icon" href="/favicon.ico"/>
 </head>
 <body>
+
+  <noscript>
+    <div style="padding:12px;background:#fee;border:1px solid #fbb;color:#900;margin:12px;border-radius:8px;">
+      JavaScript is required for the Tiny Steps admin.
+    </div>
+  </noscript>
 
   <header class="topbar">
     <div class="brand">
@@ -17,13 +30,12 @@
     <div class="row gap">
       <!-- Light mode toggle (optional; JS handles if present) -->
       <button id="darkToggle" class="btn ghost" aria-pressed="false" title="Toggle light mode">☀︎</button>
-      <!-- Add inline fallback so sign-out still works even if listeners fail -->
+      <!-- Inline fallback so sign-out still works even if listeners fail -->
       <button id="signOutBtn" class="btn ghost" onclick="window.tsSignOut?.()">Sign out</button>
     </div>
   </header>
 
   <main class="wrap">
-
     <!-- Quick stats -->
     <section class="grid-3">
       <div class="card stat">
@@ -45,7 +57,7 @@
       <div class="card-head">
         <h2 style="margin:0;">Create user</h2>
       </div>
-      <form id="createUserForm" class="form-grid">
+      <form id="createUserForm" class="form-grid" autocomplete="off">
         <label>Name
           <input name="displayName" class="input" required />
         </label>
@@ -122,7 +134,6 @@
         <button id="nextPage" class="btn ghost" disabled>Next</button>
       </footer>
     </section>
-
   </main>
 
   <!-- Modal: Set role -->
@@ -168,8 +179,7 @@
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  <!-- Admin JS (modular) -->
-  <!-- If you renamed the file for cache-busting (e.g., admin.v3.js), update the src accordingly -->
+  <!-- IMPORTANT: load only admin.js (no legacy service.js) -->
   <script type="module" src="/admin/admin.js"></script>
 </body>
 </html>
