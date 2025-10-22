@@ -1,1 +1,28 @@
+:root {
+  --bg: #fffaf2;
+  --card: #ffffff;
+  --brand: #ff9e2a; /* Tiny Steps sun */
+  --text: #1f2937;
+  --muted: #6b7280;
+  --ring: rgba(255, 158, 42, 0.3);
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; color: var(--text); background: var(--bg); }
+.wrap { max-width: 1000px; margin: 0 auto; padding: 20px; }
+
+.topbar { display:flex; align-items:center; justify-content:space-between; padding:14px 20px; background:#fff; border-bottom:1px solid #eee; position:sticky; top:0; z-index:5; }
+.brand { display:flex; align-items:center; gap:10px; font-weight:700; }
+.logo-circle { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#ffd79a,#ffb24d); display:grid; place-items:center; color:#6a3900; font-weight:800; }
+
+.card { background: var(--card); border:1px solid #eee; border-radius:16px; padding:18px; box-shadow: 0 4px 20px rgba(0,0,0,0.04); }
+h1, h2 { margin: 8px 0 16px; }
+.muted { color: var(--muted); }
+
+.btn { appearance:none; border:1px solid #eee; background:#fff; padding:10px 14px; border-radius:12px; cursor:pointer; }
+.btn.primary { background: var(--brand); color:#fff; border-color: transparent; }
+.btn:focus { outline:3px solid var(--ring); outline-offset:2px; }
+
+.grid-2 { display:grid; grid-template-columns: 1fr 1fr; gap:16px; }
+@media (max-width: 720px){ .grid-2 { grid-template-columns: 1fr; } }
 
