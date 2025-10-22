@@ -27,8 +27,8 @@ const $  = (s, r=document) => r.querySelector(s);
 const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const toastEl   = $('#toast');
 const roleModal = $('#roleModal');
+const editModal = $('#editModal');
 
-// SAFE text setter (replaces invalid “el?.textContent = …”)
 function setText(el, v){ if (el) el.textContent = String(v); }
 
 function toast(msg){
@@ -88,7 +88,9 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     displayName: f.displayName.value.trim(),
     email:       f.email.value.trim(),
     password:    f.password.value.trim(),
-    role:        f.role.value
+    role:        f.role.value,
+    phone:       (f.phone?.value || '').trim(),
+    dob:         f.dob?.value || ''
   };
   setText($('#createStatus'), 'Creating…');
   try {
@@ -136,7 +138,7 @@ function renderTable(list){
   if (!tbody) return;
   tbody.innerHTML = '';
   if (!filtered.length){
-    tbody.innerHTML = '<tr><td colspan="5" class="muted">No users</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">No users</td></tr>';
     return;
   }
 
@@ -146,6 +148,8 @@ function renderTable(list){
       <td>${escapeHtml(u.displayName || '')}</td>
       <td>${escapeHtml(u.email || '')}</td>
       <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
+      <td>${escapeHtml(u.phone || '')}</td>
+      <td>${escapeHtml(u.dob || '')}</td>
       <td>${u.disabled ? '<span class="muted">disabled</span>' : 'active'}</td>
       <td class="actions"></td>
     `;
@@ -162,6 +166,10 @@ function renderTable(list){
     const btnToggle = button(u.disabled ? 'Enable' : 'Disable');
     btnToggle.addEventListener('click', ()=> toggleDisable(u));
     actions.append(btnToggle);
+
+    const btnEdit = button('Edit');
+    btnEdit.addEventListener('click', ()=> openEditModal(u));
+    actions.append(btnEdit);
 
     tbody.appendChild(tr);
   }
@@ -191,7 +199,7 @@ function updatePager(){
 
 async function refreshUsers(){
   const tbody = $('#usersTbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="5" class="muted">Loading…</td></tr>';
+  if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="muted">Loading…</td></tr>';
   pageToken = null;
   currUsers = await fetchUsers(null);
   renderTable(currUsers);
@@ -244,3 +252,31 @@ async function toggleDisable(user){
     toast(err?.message || 'Failed to toggle');
   }
 }
+
+// ----- Edit profile (displayName, phone, dob) -----
+function openEditModal(u){
+  $('#editUserEmail') && ($('#editUserEmail').textContent = u.email || '');
+  $('#editName')  && ($('#editName').value  = u.displayName || '');
+  $('#editPhone') && ($('#editPhone').value = u.phone || '');
+  $('#editDob')   && ($('#editDob').value   = u.dob || '');
+  if (editModal) editModal._uid = u.uid;
+  editModal?.showModal();
+}
+
+$('#editSave')?.addEventListener('click', async (e)=>{
+  e.preventDefault();
+  const uid  = editModal ? editModal._uid : null;
+  if (!uid) return;
+  const displayName = ($('#editName')?.value || '').trim();
+  const phone       = ($('#editPhone')?.value || '').trim();
+  const dob         = $('#editDob')?.value || '';
+  try{
+    const callable = httpsCallable(functions, 'adminUpdateProfile');
+    await callable({ uid, displayName, phone, dob });
+    toast('Profile updated');
+    editModal?.close();
+    await refreshUsers();
+  }catch(err){
+    toast(err?.message || 'Failed to update profile');
+  }
+});
