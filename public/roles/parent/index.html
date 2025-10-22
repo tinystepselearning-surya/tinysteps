@@ -1,1 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Tiny Steps — Parent</title>
+  <meta name="robots" content="noindex,nofollow"/>
+  <link rel="stylesheet" href="/shared/ui.css"/>
+  <link rel="stylesheet" href="./parent.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="logo-circle">TS</div><span>Parent</span></div>
+    <div><button id="signOutBtn" class="btn">Sign out</button></div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h1>Parent Portal</h1>
+      <p class="muted" id="welcome">Loading…</p>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Child Progress</h2>
+          <ul id="progressList" class="muted">Loading…</ul>
+        </div>
+        <div class="card">
+          <h2>Upcoming Classes</h2>
+          <ul id="scheduleList" class="muted">Loading…</ul>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/shared/firebase-init.js"></script>
+  <script type="module" src="/shared/guard.js"></script>
+  <script type="module" src="./parent.js"></script>
+</body>
+</html>
 
