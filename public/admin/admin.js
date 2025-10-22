@@ -106,7 +106,9 @@ function escapeHtml(s){
   }[c]));
 }
 
-
+function errMsg(err){
+  return err?.message || err?.code || err?.details || "Failed";
+}
 
 // ===============================
 // Create User
@@ -130,8 +132,9 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     f.reset();
     await refreshUsers();
   } catch (err) {
-    setText($('#createStatus'), `❌ ${err.message || err.code || 'Failed'}`);
-  }
+  const msg = errMsg(err);
+  setText($('#createStatus'), `❌ ${msg}`);
+}
 });
 
 // ===============================
@@ -230,11 +233,17 @@ function updatePager(){
 async function refreshUsers(){
   const tbody = $('#usersTbody');
   if (tbody) tbody.innerHTML = '<tr><td colspan="7" class="muted">Loading…</td></tr>';
-  pageToken = null;
-  currUsers = await fetchUsers(null);
-  renderTable(currUsers);
-  updatePager();
+  try {
+    pageToken = null;
+    currUsers = await fetchUsers(null);
+    renderTable(currUsers);
+    updatePager();
+  } catch (err) {
+    const msg = errMsg(err);
+    if (tbody) tbody.innerHTML = `<tr><td colspan="7" class="muted">❌ ${escapeHtml(msg)}</td></tr>`;
+  }
 }
+
 
 // ===============================
 // Actions
@@ -258,18 +267,20 @@ $('#roleSave')?.addEventListener('click', async (e)=>{
     toast('Role updated');
     roleModal?.close();
     await refreshUsers();
-  }catch(err){
-    toast(err?.message || 'Failed to update role');
-  }
+ } catch(err){
+  const msg = errMsg(err);
+  toast(msg);
+}
 });
 
 async function resetPassword(user){
   try{
     await sendPasswordResetEmail(auth, user.email);
     toast('Password reset email sent');
-  }catch(err){
-    toast(err?.message || 'Failed to send reset');
-  }
+  } catch(err){
+  const msg = errMsg(err);
+  toast(msg);
+}
 }
 
 async function toggleDisable(user){
@@ -278,9 +289,10 @@ async function toggleDisable(user){
     await callable({ uid: user.uid, disabled: !user.disabled });
     toast(user.disabled ? 'User enabled' : 'User disabled');
     await refreshUsers();
-  }catch(err){
-    toast(err?.message || 'Failed to toggle');
-  }
+  } catch(err){
+  const msg = errMsg(err);
+  toast(msg);
+}
 }
 
 // ----- Edit profile (displayName, phone, dob) -----
@@ -306,7 +318,8 @@ $('#editSave')?.addEventListener('click', async (e)=>{
     toast('Profile updated');
     editModal?.close();
     await refreshUsers();
-  }catch(err){
-    toast(err?.message || 'Failed to update profile');
-  }
+  } catch(err){
+  const msg = errMsg(err);
+  toast(msg);
+}
 });
