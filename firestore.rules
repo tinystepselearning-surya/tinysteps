@@ -1,18 +1,21 @@
- rules_version = '2';
- service cloud.firestore {
-   match /databases/{db}/documents {
-+    function isAdmin() {
-+      return request.auth != null && request.auth.token.role == 'admin';
-+    }
-+
-+    // Admins-only user profiles (phone, dob, etc.)
-+    match /users/{uid} {
-+      allow read, write: if isAdmin();
-+    }
-+
-     // Deny everything else by default
-     match /{document=**} {
-       allow read, write: if false;
-     }
-   }
- }
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function isAdmin() {
+      return request.auth != null && request.auth.token.role == 'admin';
+    }
+    function isSelf(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /users/{uid} {
+      // Admins can read/write everything. Users can read their own doc.
+      allow read: if isAdmin() || isSelf(uid);
+      allow write: if isAdmin(); // users can't edit; only admins via callables
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
