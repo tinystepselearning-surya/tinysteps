@@ -5,7 +5,7 @@
     "cleanUrls": true,
     "trailingSlash": false,
     "rewrites": [
-      { "source": "!/@(css|js|images|img|fonts)/**", "destination": "/index.html" }
+      { "source": "**", "destination": "/index.html" }
     ],
     "headers": [
       {
@@ -17,7 +17,7 @@
           { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=()" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebasestorage.googleapis.com https://firestore.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net 'unsafe-eval'; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net; img-src 'self' data: https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.google.com https://www.gstatic.com https://www.recaptcha.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
           }
         ]
       },
