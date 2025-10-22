@@ -96,7 +96,17 @@ window.tsSignOut = doSignOut; // fallback
 
 // ---------- Utilities ----------
 function button(label){ const b=document.createElement('button'); b.className='btn ghost'; b.textContent=label; return b; }
-function escapeHtml(s){ return (s||'').replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;","&gt;":"&gt;","\"":"&quot;","'":"&#39;"}[c])); }
+function escapeHtml(s){
+  return (s || '').replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+
+
 
 // ===============================
 // Create User
