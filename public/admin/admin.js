@@ -7,7 +7,12 @@ import {
   signOut as fbSignOut, sendPasswordResetEmail
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
+import {
+  initializeAppCheck,
+  ReCaptchaV3Provider
+} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
 
+// --- Firebase config (yours) ---
 const firebaseConfig = {
   apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
   authDomain: "tinystepselearning-surya.firebaseapp.com",
@@ -21,14 +26,7 @@ const firebaseConfig = {
 const app  = initializeApp(firebaseConfig);
 
 // --- App Check (reCAPTCHA v3) ---
-import {
-  initializeAppCheck,
-  ReCaptchaV3Provider
-} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
-
-// Your public reCAPTCHA v3 SITE key
 const RECAPTCHA_SITE_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc";
-
 try {
   initializeAppCheck(app, {
     provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
@@ -59,6 +57,26 @@ function toast(msg){
   toastEl._t = setTimeout(()=> toastEl.classList.remove('show'), 2400);
 }
 
+function button(label){
+  const b=document.createElement('button');
+  b.className='btn ghost';
+  b.textContent=label;
+  return b;
+}
+function escapeHtml(s){
+  return (s || '').replace(/[&<>"']/g, c => ({
+    "&": "&amp;",
+    "<": "&lt;",
+    ">": "&gt;",
+    '"': "&quot;",
+    "'": "&#39;"
+  }[c]));
+}
+function errMsg(err){
+  // Try to surface meaningful messages from callable errors
+  return err?.message || err?.code || err?.details || "Failed";
+}
+
 // Optional: light mode
 const root = document.documentElement;
 const darkToggle = $('#darkToggle');
@@ -76,40 +94,29 @@ darkToggle?.addEventListener('click', ()=>{
 // ---------- Auth guard: Admin-only ----------
 onAuthStateChanged(auth, async (user) => {
   if (!user) { window.location.href = '/admin/login.html'; return; }
-  // Force refresh to pull latest custom claims after role changes
-  const token = await getIdTokenResult(user, /*forceRefresh=*/true);
-  if (token.claims.role !== 'admin') {
+  try {
+    // Force refresh to pull latest custom claims after role changes
+    const token = await getIdTokenResult(user, /*forceRefresh=*/true);
+    if (token.claims.role !== 'admin') {
+      await fbSignOut(auth);
+      alert('Admin access only.');
+      window.location.href = '/';
+      return;
+    }
+    await refreshUsers();
+  } catch (e) {
+    console.error(e);
     await fbSignOut(auth);
-    alert('Admin access only.');
-    window.location.href = '/';
-    return;
+    window.location.href = '/admin/login.html';
   }
-  await refreshUsers();
 });
 
-
-// Sign out + global fallback for onclick
+// Sign out + global fallback
 async function doSignOut(){
   try { await fbSignOut(auth); } finally { window.location.href = '/admin/login.html'; }
 }
 $('#signOutBtn')?.addEventListener('click', doSignOut);
 window.tsSignOut = doSignOut; // fallback
-
-// ---------- Utilities ----------
-function button(label){ const b=document.createElement('button'); b.className='btn ghost'; b.textContent=label; return b; }
-function escapeHtml(s){
-  return (s || '').replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[c]));
-}
-
-function errMsg(err){
-  return err?.message || err?.code || err?.details || "Failed";
-}
 
 // ===============================
 // Create User
@@ -117,16 +124,21 @@ function errMsg(err){
 $('#createUserForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
+  const submitBtn = f.querySelector('button[type="submit"]');
+
   const payload = {
-    displayName: f.displayName.value.trim(),
-    email:       f.email.value.trim(),
-    password:    f.password.value.trim(),
-    role:        f.role.value,
+    displayName: (f.displayName?.value || '').trim(),
+    email:       (f.email?.value || '').trim(),
+    password:    (f.password?.value || '').trim(),
+    role:        (f.role?.value || 'parent'),
     phone:       (f.phone?.value || '').trim(),
-    dob:         f.dob?.value || ''
-    username:    (f.username?.value || '').trim() || null
+    dob:         f.dob?.value || '',
+    username:    (f.username?.value || '').trim() || null   // ✅ keep comma above (after dob)
   };
+
   setText($('#createStatus'), 'Creating…');
+  if (submitBtn) submitBtn.disabled = true;
+
   try {
     const callable = httpsCallable(functions, 'adminCreateUser');
     const { data } = await callable(payload);
@@ -134,9 +146,11 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     f.reset();
     await refreshUsers();
   } catch (err) {
-  const msg = errMsg(err);
-  setText($('#createStatus'), `❌ ${msg}`);
-}
+    const msg = errMsg(err);
+    setText($('#createStatus'), `❌ ${msg}`);
+  } finally {
+    if (submitBtn) submitBtn.disabled = false;
+  }
 });
 
 // ===============================
@@ -199,7 +213,7 @@ function renderTable(list){
     actions.append(btnReset);
 
     const btnToggle = button(u.disabled ? 'Enable' : 'Disable');
-    btnToggle.addEventListener('click', ()=> toggleDisable(u));
+    btnToggle.addEventListener('click', (ev)=> toggleDisable(u, ev.currentTarget));
     actions.append(btnToggle);
 
     const btnEdit = button('Edit');
@@ -227,7 +241,7 @@ function updatePager(){
   const prev = $('#prevPage');
   const next = $('#nextPage');
   const info = $('#pageInfo');
-  if (prev) prev.disabled = true;
+  if (prev) prev.disabled = true; // no back yet
   if (next) next.disabled = !nextToken;
   if (info) setText(info, nextToken ? 'More available' : 'End');
 }
@@ -246,7 +260,6 @@ async function refreshUsers(){
   }
 }
 
-
 // ===============================
 // Actions
 // ===============================
@@ -254,7 +267,7 @@ function openRoleModal(user){
   setText($('#roleUserEmail'), user.email || '');
   const sel = $('#roleSelect');
   if (sel) sel.value = user.role || 'parent';
-  if (roleModal) roleModal._uid = user.uid; // no optional chaining on assignment
+  if (roleModal) roleModal._uid = user.uid; // attach target uid
   roleModal?.showModal();
 }
 
@@ -262,17 +275,20 @@ $('#roleSave')?.addEventListener('click', async (e)=>{
   e.preventDefault();
   const uid  = roleModal ? roleModal._uid : null;
   const role = $('#roleSelect')?.value;
+  const btn  = e.currentTarget;
   if (!uid) return;
   try{
+    btn && (btn.disabled = true);
     const callable = httpsCallable(functions, 'adminSetRole');
     await callable({ uid, role });
     toast('Role updated');
     roleModal?.close();
     await refreshUsers();
- } catch(err){
-  const msg = errMsg(err);
-  toast(msg);
-}
+  }catch(err){
+    toast(errMsg(err));
+  } finally {
+    btn && (btn.disabled = false);
+  }
 });
 
 async function resetPassword(user){
@@ -280,29 +296,24 @@ async function resetPassword(user){
     if (!user?.email) throw new Error("No email on this account.");
     await sendPasswordResetEmail(auth, user.email);
     toast('Password reset email sent');
-  } catch(err){
-    const msg = errMsg(err);
-    toast(msg);
+  }catch(err){
+    toast(errMsg(err));
   }
 }
 
-
-async function toggleDisable(user){
-  const btn = event?.currentTarget; // if you call from a click handler
+async function toggleDisable(user, btnEl){
   try{
-    if (btn) btn.disabled = true;
+    if (btnEl) btnEl.disabled = true;
     const callable = httpsCallable(functions, 'adminDisableUser');
     await callable({ uid: user.uid, disabled: !user.disabled });
     toast(user.disabled ? 'User enabled' : 'User disabled');
     await refreshUsers();
-  } catch(err){
-    const msg = errMsg(err);
-    toast(msg);
+  }catch(err){
+    toast(errMsg(err));
   } finally {
-    if (btn) btn.disabled = false;
+    if (btnEl) btnEl.disabled = false;
   }
 }
-
 
 // ----- Edit profile (displayName, phone, dob) -----
 function openEditModal(u){
@@ -317,18 +328,21 @@ function openEditModal(u){
 $('#editSave')?.addEventListener('click', async (e)=>{
   e.preventDefault();
   const uid  = editModal ? editModal._uid : null;
+  const btn  = e.currentTarget;
   if (!uid) return;
   const displayName = ($('#editName')?.value || '').trim();
   const phone       = ($('#editPhone')?.value || '').trim();
   const dob         = $('#editDob')?.value || '';
   try{
+    btn && (btn.disabled = true);
     const callable = httpsCallable(functions, 'adminUpdateProfile');
     await callable({ uid, displayName, phone, dob });
     toast('Profile updated');
     editModal?.close();
     await refreshUsers();
-  } catch(err){
-  const msg = errMsg(err);
-  toast(msg);
-}
+  }catch(err){
+    toast(errMsg(err));
+  } finally {
+    btn && (btn.disabled = false);
+  }
 });
