@@ -1,1 +1,4 @@
+/* RM-specific tweaks (keep minimal; reuse shared ui.css) */
+#leadsList, #followupsList { padding-left: 18px; }
+#leadsList li.done { text-decoration: line-through; color: #9ca3af; }
 
