@@ -8,6 +8,7 @@ import {
   sendPasswordResetEmail,
   signOut
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
 
 // --- Firebase config (yours) ---
@@ -30,13 +31,19 @@ initializeAppCheck(app, {
 });
 
 const auth = getAuth(app);
+const functions = getFunctions(app, "asia-south1");
 
+// ---------- DOM helpers ----------
 const $ = (s, r=document) => r.querySelector(s);
-const msg = $('#msg');
+const msgEl = $('#msg');
+const formEl = $('#loginForm');
+const emailInput = $('#email');      // field label can still say “Email”
+const pwInput = $('#password');
+const resetLink = $('#pwResetLink');
 
-function setMsg(t){ if (msg) msg.textContent = t || ""; }
+function setMsg(t){ if (msgEl) msgEl.textContent = t || ""; }
 
-// If already signed in as admin, send to dashboard
+// ---------- Auto-redirect if already admin ----------
 onAuthStateChanged(auth, async (user) => {
   if (!user) return;
   try {
@@ -49,26 +56,48 @@ onAuthStateChanged(auth, async (user) => {
   }
 });
 
-$('#loginForm')?.addEventListener('submit', async (e) => {
+// ---------- Username/email → email resolver ----------
+async function resolveToEmail(identifier){
+  const id = String(identifier || "").trim();
+  if (!id) throw new Error("Enter email or username.");
+  // quick email check
+  if (id.includes("@")) return id;
+
+  // not an email → treat as username
+  const resolve = httpsCallable(functions, "resolveUsername");
+  const { data } = await resolve({ identifier: id });
+  const email = data?.email;
+  if (!email) throw new Error("Unknown username.");
+  return String(email);
+}
+
+// ---------- Submit handler (email OR username) ----------
+formEl?.addEventListener('submit', async (e) => {
   e.preventDefault();
-  setMsg("Signing in…");
-  const email = e.currentTarget.email.value.trim();
-  const password = e.currentTarget.password.value;
+  const rawId = emailInput?.value || "";
+  const password = pwInput?.value || "";
+
+  if (!password) {
+    setMsg("Enter your password.");
+    return;
+  }
+
   try {
+    setMsg("Signing in…");
+    const email = await resolveToEmail(rawId);
     await signInWithEmailAndPassword(auth, email, password);
-    // After sign-in, admin.js will verify claims again
+    // After sign-in, admin page will verify admin claim again
     window.location.href = '/admin/';
   } catch (err) {
     setMsg(err?.message || err?.code || "Login failed");
   }
 });
 
-// Optional: quick password reset
-$('#pwResetLink')?.addEventListener('click', async (e) => {
+// ---------- Password reset (works with email or username) ----------
+resetLink?.addEventListener('click', async (e) => {
   e.preventDefault();
-  const email = $('#email')?.value?.trim() || '';
-  if (!email) { setMsg("Enter your email first."); return; }
   try {
+    const email = await resolveToEmail(emailInput?.value || "");
     await sendPasswordResetEmail(auth, email);
     setMsg("Password reset email sent.");
   } catch (err) {
