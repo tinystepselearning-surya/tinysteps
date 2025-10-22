@@ -1,1 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Tiny Steps — Kid</title>
+  <meta name="robots" content="noindex,nofollow"/>
+  <link rel="stylesheet" href="/shared/ui.css"/>
+  <link rel="stylesheet" href="./kid.css"/>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand"><div class="logo-circle">TS</div><span>Kid</span></div>
+    <div><button id="signOutBtn" class="btn">Exit</button></div>
+  </header>
+
+  <main class="wrap">
+    <section class="card">
+      <h1>Hi! Ready to learn? 🌞</h1>
+      <p class="muted" id="welcome">Loading…</p>
+      <div class="grid-2">
+        <div class="card">
+          <h2>Play a Game</h2>
+          <ul id="gamesList" class="muted">Loading…</ul>
+        </div>
+        <div class="card">
+          <h2>Today’s Badge</h2>
+          <p class="muted" id="badge">Loading…</p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script type="module" src="/shared/firebase-init.js"></script>
+  <script type="module" src="/shared/guard.js"></script>
+  <script type="module" src="./kid.js"></script>
+</body>
+</html>
 
