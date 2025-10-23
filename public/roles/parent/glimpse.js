@@ -15,9 +15,25 @@ const db = getFirestore(app);
 const $ = (q) => document.querySelector(q);
 const li = (t, cls) => { const x=document.createElement("li"); if(cls) x.className=cls; x.textContent=t; return x; };
 
+// Chart/canvas safety (avoid crashes if CDN not loaded or canvas absent)
+function hasChart() {
+  return typeof window !== "undefined" && typeof window.Chart !== "undefined";
+}
+function getCtx(id) {
+  const el = document.getElementById(id);
+  if (!el || !el.getContext) return null;
+  return el.getContext("2d");
+}
+
+// ---------- auth box ----------
+const provider = new GoogleAuthProvider();
+provider.setCustomParameters({ prompt: "select_account" });
+
 function renderAuthBox(user){
   const box = $("#authBox");
+  if (!box) return;
   box.innerHTML = "";
+
   const btn = document.createElement("button");
   btn.className = "btn";
 
@@ -28,19 +44,32 @@ function renderAuthBox(user){
     box.appendChild(who);
 
     btn.textContent = "Sign out";
-    btn.onclick = () => signOut(auth);
-  }else{
+    btn.addEventListener("click", () => signOut(auth));
+  } else {
     btn.textContent = "Continue with Google";
-    btn.onclick = async () => { await signInWithPopup(auth, new GoogleAuthProvider()); };
+    btn.addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, provider);
+        // after sign-in, /parents (rewrite -> /roles/parent/index.html)
+        window.location.assign("/parents");
+      } catch (err) {
+        console.error("Sign-in failed:", err);
+        alert("Sign-in failed. Please try again.");
+      }
+    });
   }
   box.appendChild(btn);
 }
 
 async function checkRoleAndMaybeRedirect(user){
   if (!user) return;
-  const token = await getIdTokenResult(user, true);
-  const role = token.claims.role || null;
-  if (role === "parent") window.location.assign("/roles/parent/");
+  try {
+    const token = await getIdTokenResult(user, true);
+    const role = token.claims.role || null;
+    if (role === "parent") window.location.assign("/parents");
+  } catch (e) {
+    console.warn("Role check failed:", e);
+  }
 }
 
 $("#btnRefreshRole")?.addEventListener("click", async ()=>{
@@ -49,85 +78,130 @@ $("#btnRefreshRole")?.addEventListener("click", async ()=>{
 
 // ---------- Firestore reads ----------
 async function readDocs(path){
-  const snap = await getDocs(collection(db, ...path.split("/")));
+  const parts = path.split("/").filter(Boolean);
+  const snap = await getDocs(collection(db, ...parts));
   const out = [];
   snap.forEach(d => out.push({ id: d.id, ...d.data() }));
   return out;
 }
 
+// ---------- sections: phonics / grammar / speaking ----------
 async function loadPhonics(){
-  const items = await readDocs("samples/glimpse/phonics");
-  const labels = items.map(x=>x.title);
-  const values = items.map(x=>Number(x.percent||0));
+  const ul = $("#listPhonics");
+  if (!ul) return;
 
-  // Chart
-  const ctx = document.getElementById("chartPhonics").getContext("2d");
-  new Chart(ctx, {
-    type: "doughnut",
-    data: { labels, datasets: [{ data: values }] },
-    options: { plugins:{ legend:{ position:"bottom" } }, cutout: "60%" }
-  });
+  try {
+    const items = await readDocs("samples/glimpse/phonics");
+    const labels = items.map(x=>x.title);
+    const values = items.map(x=>Number(x.percent||0));
 
-  // List
-  const ul = $("#listPhonics"); ul.innerHTML = "";
-  if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-  items.forEach(x => ul.appendChild(li(`${x.title}: ${x.percent}%`)));
+    // Chart
+    if (labels.length && hasChart()) {
+      const ctx = getCtx("chartPhonics");
+      if (ctx) {
+        new Chart(ctx, {
+          type: "doughnut",
+          data: { labels, datasets: [{ data: values }] },
+          options: { plugins:{ legend:{ position:"bottom" } }, cutout: "60%" }
+        });
+      }
+    }
+
+    // List
+    ul.innerHTML = "";
+    if (!items.length) ul.appendChild(li("No sample data yet","muted"));
+    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.percent}%`)));
+  } catch (e) {
+    console.error("Phonics load failed:", e);
+    ul.innerHTML = "";
+    ul.appendChild(li("Failed to load preview","muted"));
+  }
 }
 
 async function loadGrammar(){
-  const items = await readDocs("samples/glimpse/grammar");
-  items.sort((a,b)=>Number(b.score||0)-Number(a.score||0));
-  const labels = items.map(x=>x.title);
-  const values = items.map(x=>Number(x.score||0));
+  const ul = $("#listGrammar");
+  if (!ul) return;
 
-  const ctx = document.getElementById("chartGrammar").getContext("2d");
-  new Chart(ctx, {
-    type: "bar",
-    data: { labels, datasets: [{ label:"Score", data: values }] },
-    options: {
-      indexAxis: "y",
-      scales: { x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 10 } } },
-      plugins: { legend: { display:false } }
+  try {
+    const items = await readDocs("samples/glimpse/grammar");
+    items.sort((a,b)=>Number(b.score||0)-Number(a.score||0));
+    const labels = items.map(x=>x.title);
+    const values = items.map(x=>Number(x.score||0));
+
+    if (labels.length && hasChart()) {
+      const ctx = getCtx("chartGrammar");
+      if (ctx) {
+        new Chart(ctx, {
+          type: "bar",
+          data: { labels, datasets: [{ label:"Score", data: values }] },
+          options: {
+            indexAxis: "y",
+            scales: { x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 10 } } },
+            plugins: { legend: { display:false } }
+          }
+        });
+      }
     }
-  });
 
-  const ul = $("#listGrammar"); ul.innerHTML = "";
-  if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-  items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/100`)));
+    ul.innerHTML = "";
+    if (!items.length) ul.appendChild(li("No sample data yet","muted"));
+    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/100`)));
+  } catch (e) {
+    console.error("Grammar load failed:", e);
+    ul.innerHTML = "";
+    ul.appendChild(li("Failed to load preview","muted"));
+  }
 }
 
 async function loadSpeaking(){
-  const items = await readDocs("samples/glimpse/publicSpeaking");
-  const labels = items.map(x=>x.title);
-  const values = items.map(x=>Number(x.score||0));
+  const ul = $("#listSpeaking");
+  if (!ul) return;
 
-  const ctx = document.getElementById("chartSpeaking").getContext("2d");
-  new Chart(ctx, {
-    type: "radar",
-    data: { labels, datasets: [{ label:"Confidence", data: values, pointRadius: 3 }] },
-    options: {
-      scales: { r: { suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2 } } },
-      plugins: { legend: { display:false } }
+  try {
+    const items = await readDocs("samples/glimpse/publicSpeaking");
+    const labels = items.map(x=>x.title);
+    const values = items.map(x=>Number(x.score||0));
+
+    if (labels.length && hasChart()) {
+      const ctx = getCtx("chartSpeaking");
+      if (ctx) {
+        new Chart(ctx, {
+          type: "radar",
+          data: { labels, datasets: [{ label:"Confidence", data: values, pointRadius: 3 }] },
+          options: {
+            scales: { r: { suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2 } } },
+            plugins: { legend: { display:false } }
+          }
+        });
+      }
     }
-  });
 
-  const ul = $("#listSpeaking"); ul.innerHTML = "";
-  if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-  items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/10`)));
+    ul.innerHTML = "";
+    if (!items.length) ul.appendChild(li("No sample data yet","muted"));
+    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/10`)));
+  } catch (e) {
+    console.error("Speaking load failed:", e);
+    ul.innerHTML = "";
+    ul.appendChild(li("Failed to load preview","muted"));
+  }
 }
 
 // ---------- lifecycle ----------
 onAuthStateChanged(auth, async (user)=>{
   renderAuthBox(user);
 
+  // If signed out, show sign-in prompt text
+  const lp = $("#listPhonics");
+  const lg = $("#listGrammar");
+  const ls = $("#listSpeaking");
   if (!user){
-    $("#listPhonics").innerHTML = "<li class='muted'>Sign in to preview</li>";
-    $("#listGrammar").innerHTML = "<li class='muted'>Sign in to preview</li>";
-    $("#listSpeaking").innerHTML = "<li class='muted'>Sign in to preview</li>";
+    if (lp) { lp.innerHTML = ""; lp.appendChild(li("Sign in to preview","muted")); }
+    if (lg) { lg.innerHTML = ""; lg.appendChild(li("Sign in to preview","muted")); }
+    if (ls) { ls.innerHTML = ""; ls.appendChild(li("Sign in to preview","muted")); }
     return;
   }
 
-  await Promise.all([loadPhonics(), loadGrammar(), loadSpeaking()]);
+  await Promise.allSettled([loadPhonics(), loadGrammar(), loadSpeaking()]);
   await checkRoleAndMaybeRedirect(user);
 });
 
