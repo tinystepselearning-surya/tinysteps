@@ -106,7 +106,7 @@ async function loadPhonics(){
   if (!ul) return;
 
   try {
-    const items = await readDocs("samples/glimpse/phonics");
+    const items = await readDocs("samples/glimpse/Phonics");
     const labels = items.map(function (x){ return x.title; });
     const values = items.map(function (x){ return Number(x.percent || 0); });
 
@@ -138,7 +138,7 @@ async function loadGrammar(){
   if (!ul) return;
 
   try {
-    const items = await readDocs("samples/glimpse/grammar");
+    const items = await readDocs("samples/glimpse/Grammar");
     items.sort(function (a,b){ return Number(b.score || 0) - Number(a.score || 0); });
     const labels = items.map(function (x){ return x.title; });
     const values = items.map(function (x){ return Number(x.score || 0); });
@@ -173,7 +173,7 @@ async function loadSpeaking(){
   if (!ul) return;
 
   try {
-    const items = await readDocs("samples/glimpse/publicSpeaking");
+    const items = await readDocs("samples/glimpse/Public Speaking");
     const labels = items.map(function (x){ return x.title; });
     const values = items.map(function (x){ return Number(x.score || 0); });
 
