@@ -1,4 +1,4 @@
-// --- Imports ---
+// --- Imports (same as your original) ---
 import { app, auth } from "/shared/firebase-init.js";
 import { mountRoleGuard } from "/shared/guard.js";
 import {
@@ -37,6 +37,13 @@ const speakingList   = document.getElementById("speakingList");
 const attendanceList = document.getElementById("attendanceList");
 const feesList       = document.getElementById("feesList");
 const scheduleList   = document.getElementById("scheduleList");
+
+// --- CSP-safe: hide avatar if its image fails to load (replaces inline onerror) ---
+if (kidAvatarEl) {
+  kidAvatarEl.addEventListener("error", () => {
+    kidAvatarEl.style.display = "none";
+  });
+}
 
 // --- Charts (will be created/destroyed per kid) ---
 let chartPhonics, chartGrammar, chartSpeaking;
@@ -77,6 +84,16 @@ function destroyCharts(){
   chartPhonics = chartGrammar = chartSpeaking = null;
 }
 
+// --- Extra safety for charts/canvas ---
+function hasChart() {
+  return typeof window !== "undefined" && typeof window.Chart !== "undefined";
+}
+function getCtx(id) {
+  const el = document.getElementById(id);
+  if (!el || !el.getContext) return null;
+  return el.getContext("2d");
+}
+
 // --- Renderers (per subcollection) ---
 async function attachProgress(parentUid, kidId){
   setListLoading(progressList);
@@ -98,15 +115,17 @@ async function attachProgress(parentUid, kidId){
     // Chart (donut)
     const labels = items.map(x=>x.title);
     const values = items.map(x=>Number(x.percent||0));
-    if (labels.length){
-      const ctx = document.getElementById("chartPhonicsLive").getContext("2d");
-      try { chartPhonics?.destroy(); } catch {}
-      chartPhonics = new Chart(ctx, {
-        type: "doughnut",
-        data: { labels, datasets: [{ data: values }] },
-        options: { plugins:{ legend:{ position:"bottom" } }, cutout: "60%" }
-      });
-    }else{
+    if (labels.length && hasChart()){
+      const ctx = getCtx("chartPhonicsLive");
+      if (ctx) {
+        try { chartPhonics?.destroy(); } catch {}
+        chartPhonics = new Chart(ctx, {
+          type: "doughnut",
+          data: { labels, datasets: [{ data: values }] },
+          options: { plugins:{ legend:{ position:"bottom" } }, cutout: "60%" }
+        });
+      }
+    } else {
       try { chartPhonics?.destroy(); } catch {}
     }
 
@@ -138,18 +157,20 @@ async function attachGrammar(parentUid, kidId){
     // Chart (horizontal bar)
     const labels = items.map(x=>x.title);
     const values = items.map(x=>Number(x.score||0));
-    if (labels.length){
-      const ctx = document.getElementById("chartGrammarLive").getContext("2d");
-      try { chartGrammar?.destroy(); } catch {}
-      chartGrammar = new Chart(ctx, {
-        type: "bar",
-        data: { labels, datasets: [{ label: "Score", data: values }] },
-        options: {
-          indexAxis: "y",
-          scales: { x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 10 } } },
-          plugins: { legend: { display: false } }
-        }
-      });
+    if (labels.length && hasChart()){
+      const ctx = getCtx("chartGrammarLive");
+      if (ctx) {
+        try { chartGrammar?.destroy(); } catch {}
+        chartGrammar = new Chart(ctx, {
+          type: "bar",
+          data: { labels, datasets: [{ label: "Score", data: values }] },
+          options: {
+            indexAxis: "y",
+            scales: { x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 10 } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
     } else {
       try { chartGrammar?.destroy(); } catch {}
     }
@@ -180,17 +201,19 @@ async function attachSpeaking(parentUid, kidId){
     // Chart (radar)
     const labels = items.map(x=>x.title);
     const values = items.map(x=>Number(x.score||0));
-    if (labels.length){
-      const ctx = document.getElementById("chartSpeakingLive").getContext("2d");
-      try { chartSpeaking?.destroy(); } catch {}
-      chartSpeaking = new Chart(ctx, {
-        type: "radar",
-        data: { labels, datasets: [{ label: "Confidence", data: values, pointRadius: 3 }] },
-        options: {
-          scales: { r: { suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2 } } },
-          plugins: { legend: { display: false } }
-        }
-      });
+    if (labels.length && hasChart()){
+      const ctx = getCtx("chartSpeakingLive");
+      if (ctx) {
+        try { chartSpeaking?.destroy(); } catch {}
+        chartSpeaking = new Chart(ctx, {
+          type: "radar",
+          data: { labels, datasets: [{ label: "Confidence", data: values, pointRadius: 3 }] },
+          options: {
+            scales: { r: { suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2 } } },
+            plugins: { legend: { display: false } }
+          }
+        });
+      }
     } else {
       try { chartSpeaking?.destroy(); } catch {}
     }
@@ -256,7 +279,6 @@ async function attachSchedule(parentUid, kidId){
   setListLoading(scheduleList);
 
   // You can name this subcollection "schedule" or "classes"
-  // Adjust the name to match your data.
   const col = collection(db, `families/${parentUid}/kids/${kidId}/schedule`);
   const q   = query(col, orderBy("startAt","asc"), limit(10));
   const unsub = onSnapshot(q, (snap)=>{
@@ -277,15 +299,23 @@ async function attachSchedule(parentUid, kidId){
 }
 
 // --- Kid switch orchestration ---
+let currentKidId = null;
+
 async function loadKid(parentUid, kid) {
+  currentKidId = kid.id;
+
   // Header
-  kidNameEl && (kidNameEl.textContent = kid.displayName || "Your Child");
-  welcomeEl && (welcomeEl.textContent = kid.dob ? `DOB: ${kid.dob}` : "Live dashboard");
-  if (kid.avatarUrl) {
-    kidAvatarEl && (kidAvatarEl.src = kid.avatarUrl);
-    kidAvatarEl && (kidAvatarEl.style.display = "block");
-  } else {
-    kidAvatarEl && (kidAvatarEl.style.display = "none");
+  if (kidNameEl) kidNameEl.textContent = kid.displayName || "Your Child";
+  if (welcomeEl) welcomeEl.textContent = kid.dob ? `DOB: ${kid.dob}` : "Live dashboard";
+
+  if (kidAvatarEl) {
+    if (kid.avatarUrl) {
+      kidAvatarEl.style.display = "block";   // reset if previously hidden
+      kidAvatarEl.src = kid.avatarUrl;
+    } else {
+      kidAvatarEl.style.display = "none";
+      kidAvatarEl.removeAttribute("src");
+    }
   }
 
   // Reset lists and stats
@@ -293,18 +323,18 @@ async function loadKid(parentUid, kid) {
   setQuickStat(statGrammar, null);
   setQuickStat(statSpeaking, null);
 
-  progressList && (progressList.innerHTML = "");
-  grammarList  && (grammarList.innerHTML = "");
-  speakingList && (speakingList.innerHTML = "");
-  attendanceList && (attendanceList.innerHTML = "");
-  feesList && (feesList.innerHTML = "");
-  scheduleList && (scheduleList.innerHTML = "");
+  if (progressList)   progressList.innerHTML = "";
+  if (grammarList)    grammarList.innerHTML = "";
+  if (speakingList)   speakingList.innerHTML = "";
+  if (attendanceList) attendanceList.innerHTML = "";
+  if (feesList)       feesList.innerHTML = "";
+  if (scheduleList)   scheduleList.innerHTML = "";
 
   destroyCharts();
   clearListeners();
 
   // Attach live listeners
-  await Promise.all([
+  await Promise.allSettled([
     attachProgress(parentUid, kid.id),
     attachGrammar(parentUid,  kid.id),
     attachSpeaking(parentUid, kid.id),
@@ -312,6 +342,12 @@ async function loadKid(parentUid, kid) {
     attachFees(parentUid,     kid.id),
     attachSchedule(parentUid, kid.id),
   ]);
+
+  // If user switched while we were loading, prevent stale overwrite
+  if (currentKidId !== kid.id) {
+    destroyCharts();
+    clearListeners();
+  }
 }
 
 // --- Kids rendering & selection ---
@@ -340,7 +376,7 @@ async function refreshKidsAndLoadFirst(parentUid){
   renderKids(kids);
   if (kids.length){
     kidsSelect.value = kids[0].id;
-    loadKid(parentUid, kids[0]);
+    await loadKid(parentUid, kids[0]);
   } else {
     destroyCharts();
     clearListeners();
@@ -354,11 +390,11 @@ kidsSelect?.addEventListener("change", async ()=>{
   const parentUid = auth.currentUser?.uid;
   if (!parentUid) return;
 
-  // get selected kid basic doc (from list we can re-fetch quickly)
+  // re-fetch quick list (cheap) and find selected kid
   const { data } = await listKids({ parentUid });
   const kids = Array.isArray(data) ? data : [];
   const kid = kids.find(k => k.id === id);
-  if (kid) loadKid(parentUid, kid);
+  if (kid) await loadKid(parentUid, kid);
 });
 
 addBtn?.addEventListener("click", async ()=>{
@@ -371,6 +407,7 @@ addBtn?.addEventListener("click", async ()=>{
 
 signOutBtn?.addEventListener("click", async ()=>{
   await signOut(auth);
+  // NOTE: Ensure your hosting rewrite matches this route. If you use /parents, change below to "/parents".
   window.location.assign("/parent/"); // back to glimpse
 });
 
@@ -378,7 +415,6 @@ signOutBtn?.addEventListener("click", async ()=>{
 mountRoleGuard({
   allow: ["parent","admin"],
   onReady: async ({ user }) => {
-    // Welcome text
     if (welcomeEl) welcomeEl.textContent = "Loading your child’s dashboard…";
     await refreshKidsAndLoadFirst(user.uid);
   },
