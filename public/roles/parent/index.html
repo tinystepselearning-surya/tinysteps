@@ -5,38 +5,144 @@
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Tiny Steps — Parent</title>
   <meta name="robots" content="noindex,nofollow"/>
+
+  <!-- Base UI -->
   <link rel="stylesheet" href="/shared/ui.css"/>
   <link rel="stylesheet" href="./parent.css"/>
+
+  <!-- Optional: Chart.js (safe to keep even if unused yet) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
-  <header class="topbar">
-    <select id="kidsSelect" class="input"></select>
-<button id="addKidBtn" class="btn">Add Kid</button>
+  <!-- HEADER -->
+  <header class="topbar" style="gap:12px;">
+    <div class="brand" style="gap:10px;">
+      <div class="logo-circle">TS</div>
+      <div class="brand-text">
+        <strong>Parent Portal</strong>
+        <span class="muted" id="portalSubtitle">Live dashboard</span>
+      </div>
+    </div>
 
-    <div class="brand"><div class="logo-circle">TS</div><span>Parent</span></div>
-    <div><button id="signOutBtn" class="btn">Sign out</button></div>
+    <div style="display:flex; align-items:center; gap:8px; margin-left:auto;">
+      <label for="kidsSelect" class="muted" style="font-size:12px;">Child</label>
+      <select id="kidsSelect" class="input" style="min-width:180px"></select>
+      <button id="addKidBtn" class="btn">Add Kid</button>
+      <button id="signOutBtn" class="btn">Sign out</button>
+    </div>
   </header>
 
-  <main class="wrap">
-    <section class="card">
-      <h1>Parent Portal</h1>
-      <p class="muted" id="welcome">Loading…</p>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Child Progress</h2>
-          <ul id="progressList" class="muted">Loading…</ul>
-        </div>
-        <div class="card">
-          <h2>Upcoming Classes</h2>
-          <ul id="scheduleList" class="muted">Loading…</ul>
+  <!-- MAIN -->
+  <main class="container" style="max-width:1100px;">
+    <!-- Kid header / welcome -->
+    <section class="card" style="margin-top:16px;">
+      <div style="display:flex; align-items:center; gap:16px;">
+        <img id="kidAvatar" alt="" width="56" height="56"
+             style="border-radius:12px; object-fit:cover; background:#fff7ed; border:1px solid #f1efe9;"
+             src="" onerror="this.style.display='none'"/>
+        <div>
+          <h1 id="kidName" style="margin:0;">Welcome, Parent</h1>
+          <p class="muted" id="welcome" style="margin:4px 0 0;">Loading…</p>
         </div>
       </div>
     </section>
+
+    <!-- Quick stats -->
+    <section class="grid" style="margin-top:16px;">
+      <article class="card">
+        <h2 style="margin-bottom:6px;">Quick Stats</h2>
+        <div class="grid-3">
+          <div class="stat">
+            <div class="stat-value" id="statPhonics">—</div>
+            <div class="stat-label">Phonics Mastery</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" id="statGrammar">—</div>
+            <div class="stat-label">Grammar Score</div>
+          </div>
+          <div class="stat">
+            <div class="stat-value" id="statSpeaking">—</div>
+            <div class="stat-label">Speaking (10)</div>
+          </div>
+        </div>
+      </article>
+
+      <article class="card">
+        <h2 style="margin-bottom:6px;">Upcoming Classes</h2>
+        <ul id="scheduleList" class="muted mini-list">Loading…</ul>
+      </article>
+
+      <article class="card">
+        <h2 style="margin-bottom:6px;">Fees</h2>
+        <ul id="feesList" class="muted mini-list"><li class="muted">Loading…</li></ul>
+      </article>
+    </section>
+
+    <!-- Charts row -->
+    <section class="grid" style="margin-top:16px;">
+      <article class="card">
+        <header class="card-header">
+          <h2>Phonics Progress</h2>
+          <span class="chip">Reading</span>
+        </header>
+        <canvas id="chartPhonicsLive" height="200"></canvas>
+        <ul id="progressList" class="mini-list" style="margin-top:10px;">Loading…</ul>
+      </article>
+
+      <article class="card">
+        <header class="card-header">
+          <h2>Grammar Growth</h2>
+          <span class="chip">Writing</span>
+        </header>
+        <canvas id="chartGrammarLive" height="200"></canvas>
+        <ul id="grammarList" class="mini-list" style="margin-top:10px;">
+          <li class="muted">Loading…</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <header class="card-header">
+          <h2>Public Speaking Confidence</h2>
+          <span class="chip">Speaking</span>
+        </header>
+        <canvas id="chartSpeakingLive" height="200"></canvas>
+        <ul id="speakingList" class="mini-list" style="margin-top:10px;">
+          <li class="muted">Loading…</li>
+        </ul>
+      </article>
+    </section>
+
+    <!-- Attendance -->
+    <section class="card" style="margin-top:16px;">
+      <h2>Attendance</h2>
+      <ul id="attendanceList" class="mini-list">
+        <li class="muted">Loading…</li>
+      </ul>
+    </section>
+
+    <!-- Notes -->
+    <section class="card note" style="margin-top:16px;">
+      <p class="muted">Tip: This page updates in real time. Switch children from the selector above.</p>
+    </section>
   </main>
 
+  <!-- Scripts -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/shared/guard.js"></script>
   <script type="module" src="./parent.js"></script>
+
+  <!-- Inline minimal CSS helpers used above (optional if already in parent.css) -->
+  <style>
+    .container{ padding:0 16px; }
+    .grid{ display:grid; grid-template-columns:1fr; gap:16px; }
+    .grid-3{ display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
+    @media (min-width: 960px){ .grid{ grid-template-columns:repeat(3,1fr); } }
+    .card{ background:#fff; border:1px solid #f1efe9; border-radius:16px; padding:16px; }
+    .card-header{ display:flex; align-items:center; justify-content:space-between; margin-bottom:8px; }
+    .mini-list{ padding-left:18px; }
+    .chip{ font-size:12px; border:1px solid #eee; border-radius:999px; padding:3px 8px; background:#fafafa; }
+    .stat-value{ font-size:20px; font-weight:700; }
+    .stat-label{ color:#6b7280; font-size:12px; }
+  </style>
 </body>
 </html>
-
