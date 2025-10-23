@@ -3,42 +3,70 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
 
-    // --- Helpers ---
+    /* ======================
+       Helper predicates
+       ====================== */
     function isSignedIn() {
       return request.auth != null;
     }
+    function hasRole(r) {
+      return isSignedIn() && request.auth.token.role == r;
+    }
     function isAdmin() {
-      return isSignedIn() && request.auth.token.role == 'admin';
+      return hasRole('admin');
     }
     function isParent(parentUid) {
       return isSignedIn() && request.auth.uid == parentUid;
     }
-
-    // --- Sample data for the Glimpse page (readable by any signed-in user) ---
-    match /samples/{doc=**} {
-      allow read: if isSignedIn();
-      allow write: if false; // prevent client writes
+    // Reserved for future use (e.g., teacher dashboards)
+    function isTeacher() {
+      return hasRole('teacher');
     }
 
-    // --- Allowlist used by Blocking Function (admin controls this) ---
+    /* ===========================================
+       Samples used by the Glimpse page (READ-ONLY)
+       - unchanged: readable by any signed-in user
+       =========================================== */
+    match /samples/{doc=**} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+
+    /* ===========================================
+       Auth allowlist admin controls (READ/WRITE by admin only)
+       =========================================== */
     match /authAllowlist/{emailDocId} {
       allow read, write: if isAdmin();
     }
 
-    // --- Families space ---
-    // Parent can read their own tree; only admins write at any level by default
+    /* ===========================================
+       Users profile documents
+       - NEW: Parents can read their own user doc
+       - Admin can read/write all
+       - No client writes except admin (server/Admin SDK may write)
+       =========================================== */
+    match /users/{uid} {
+      allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow write: if isAdmin();
+    }
+
+    /* ===========================================
+       Families hierarchy
+       - Parent can READ ONLY their own subtree
+       - Admin can READ/WRITE anywhere
+       - Subcollections under kids inherit the same policy
+       =========================================== */
     match /families/{parentUid} {
-      // top-level family docs (if you store anything here)
+      // Optional top-level family doc
       allow read:  if isAdmin() || isParent(parentUid);
       allow write: if isAdmin();
 
-      // kids collection and ANY nested subcollections
+      // Kids collection (individual kid docs)
       match /kids/{kidId} {
-        // kid doc
         allow read:  if isAdmin() || isParent(parentUid);
         allow write: if isAdmin();
 
-        // subcollections under a kid (progress, grammar, publicSpeaking, attendance, fees, schedule, etc.)
+        // Any subcollection beneath a kid (progress, grammar, publicSpeaking, attendance, fees, schedule, etc.)
         match /{sub=**}/{doc} {
           allow read:  if isAdmin() || isParent(parentUid);
           allow write: if isAdmin();
@@ -46,7 +74,9 @@ service cloud.firestore {
       }
     }
 
-    // --- Everything else: blocked ---
+    /* ===========================================
+       Default deny
+       =========================================== */
     match /{doc=**} {
       allow read, write: if false;
     }
