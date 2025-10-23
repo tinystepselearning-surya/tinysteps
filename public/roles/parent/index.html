@@ -7,8 +7,8 @@
   <meta name="robots" content="noindex,nofollow"/>
 
   <!-- Base UI -->
-  <link rel="stylesheet" href="/shared/ui.css"/>
-  <link rel="stylesheet" href="./parent.css"/>
+<link rel="stylesheet" href="/roles/parent/parent.css">
+<link rel="stylesheet" href="/roles/parent/glimpse.css">
 
   <!-- Optional: Chart.js (safe to keep even if unused yet) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
@@ -37,9 +37,7 @@
     <!-- Kid header / welcome -->
     <section class="card" style="margin-top:16px;">
       <div style="display:flex; align-items:center; gap:16px;">
-        <img id="kidAvatar" alt="" width="56" height="56"
-             style="border-radius:12px; object-fit:cover; background:#fff7ed; border:1px solid #f1efe9;"
-             src="" onerror="this.style.display='none'"/>
+       
         <div>
           <h1 id="kidName" style="margin:0;">Welcome, Parent</h1>
           <p class="muted" id="welcome" style="margin:4px 0 0;">Loading…</p>
@@ -129,7 +127,8 @@
   <!-- Scripts -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/shared/guard.js"></script>
-  <script type="module" src="./parent.js"></script>
+<script type="module" src="/roles/parent/parent.js"></script>
+<script type="module" src="/roles/parent/glimpse.js"></script>
 
   <!-- Inline minimal CSS helpers used above (optional if already in parent.css) -->
   <style>
