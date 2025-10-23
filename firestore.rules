@@ -27,10 +27,8 @@ service cloud.firestore {
        Samples used by the Glimpse page (READ-ONLY)
        - unchanged: readable by any signed-in user
        =========================================== */
-    match /samples/{doc=**} {
-      allow read: if isSignedIn();
-      allow write: if false;
-    }
+    
+match /samples/{doc=**} { allow read: if true; allow write: if false; }
 
     /* ===========================================
        Auth allowlist admin controls (READ/WRITE by admin only)
