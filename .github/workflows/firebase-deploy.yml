@@ -16,7 +16,6 @@ jobs:
         id: auth
         uses: google-github-actions/auth@v2
         with:
-          # Uses secret named GOOGLE_CREDENTIALS
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
 
@@ -62,6 +61,14 @@ jobs:
           else
             echo "No functions/package.json found, skipping install."
           fi
+
+      # 👇 This step must be inside 'steps:' and aligned like others
+      - name: 🧹 Set Artifact Registry cleanup policy (one-time safe)
+        run: |
+          firebase functions:artifacts:setpolicy \
+            --project tinystepselearning-surya \
+            --region asia-south1 \
+            --non-interactive --quiet
 
       - name: 🔥 Deploy Hosting + Functions + Firestore rules
         run: |
