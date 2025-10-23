@@ -6,6 +6,8 @@
   <title>Tiny Steps — Parent Preview</title>
   <meta name="robots" content="noindex,nofollow"/>
   <link rel="stylesheet" href="/roles/parent/glimpse.css">
+  <!-- Chart.js (for preview charts; optional but recommended) -->
+  <script defer src="https://cdn.jsdelivr.net/npm/chart.js@4.4.4/dist/chart.umd.min.js"></script>
 </head>
 <body>
   <!-- TOP BAR -->
@@ -19,12 +21,15 @@
     </div>
     <div class="right">
       <a class="btn" href="/">Home</a>
+      <!-- Optional auth box that glimpse.js will populate (email + sign out) -->
+      <div id="authBox"></div>
       <button id="signInBtn" class="btn-primary">Sign in with Google</button>
     </div>
   </header>
 
   <!-- BODY -->
   <main class="container">
+    <!-- HERO -->
     <section class="hero card">
       <div>
         <h1>Track your child’s progress in real time</h1>
@@ -38,24 +43,27 @@
 
     <div class="spacer"></div>
 
+    <!-- PREVIEW GRID -->
     <section class="grid">
+      <!-- Live Progress -->
       <article class="card">
         <header class="card-header">
           <h2>Live Progress</h2>
           <span class="chip chip-gold">Preview</span>
         </header>
-        <ul class="mini-list">
-          <li>Phonics mastery dashboard</li>
-          <li>Grammar growth charts</li>
-          <li>Speaking confidence meter</li>
+        <canvas id="chartPhonics" height="200" aria-label="Phonics Preview"></canvas>
+        <ul id="listPhonics" class="mini-list">
+          <li class="muted">Loading preview…</li>
         </ul>
       </article>
 
+      <!-- Attendance & Schedule -->
       <article class="card">
         <header class="card-header">
           <h2>Attendance & Schedule</h2>
           <span class="chip chip-lilac">Preview</span>
         </header>
+        <!-- (You can wire a demo chart here later if you add sample data) -->
         <ul class="mini-list">
           <li>Class calendar</li>
           <li>Recent attendance</li>
@@ -63,33 +71,44 @@
         </ul>
       </article>
 
+      <!-- Grammar & Speaking -->
       <article class="card">
         <header class="card-header">
-          <h2>Billing & Invoices</h2>
+          <h2>Skills Preview</h2>
           <span class="chip chip-mint">Preview</span>
         </header>
-        <ul class="mini-list">
-          <li>Invoice history</li>
-          <li>Due reminders</li>
-          <li>Secure payments</li>
+
+        <h3 class="muted" style="margin:0 0 6px 0; font-size:14px;">Grammar</h3>
+        <canvas id="chartGrammar" height="140" aria-label="Grammar Preview"></canvas>
+        <ul id="listGrammar" class="mini-list">
+          <li class="muted">Loading preview…</li>
+        </ul>
+
+        <div class="spacer"></div>
+
+        <h3 class="muted" style="margin:0 0 6px 0; font-size:14px;">Public Speaking</h3>
+        <canvas id="chartSpeaking" height="140" aria-label="Speaking Preview"></canvas>
+        <ul id="listSpeaking" class="mini-list">
+          <li class="muted">Loading preview…</li>
         </ul>
       </article>
     </section>
 
     <div class="spacer"></div>
 
+    <!-- CTA -->
     <section class="card center">
-      <div style="text-align:center">
+      <div class="center" style="text-align:center">
         <h2>Ready to view your child’s dashboard?</h2>
         <p class="muted">Sign in using your Google account. We’ll set your parent role on our side.</p>
-        <div class="cta-row" style="justify-content:center">
+        <div class="cta-row">
           <button id="signInBtn3" class="btn-primary">Sign in with Google</button>
         </div>
       </div>
     </section>
   </main>
 
-  <!-- Scripts -->
+  <!-- Scripts (modules; CSP-safe) -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/roles/parent/glimpse.js"></script>
 </body>
