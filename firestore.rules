@@ -1,34 +1,52 @@
+// Firestore Security Rules
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
 
-+   // Sample data for the Glimpse page (readable by any signed-in user)
-+   match /samples/{doc=**} {
-+     allow read: if request.auth != null;
-+     allow write: if false;
-+   }
-
-+   // Allowlist used by Blocking Function (admin controls this)
-+   match /authAllowlist/{emailDocId} {
-+     allow read, write: if isAdmin();
-+   }
-
+    // --- Helpers ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
     function isAdmin() {
-      return request.auth != null && request.auth.token.role == 'admin';
+      return isSignedIn() && request.auth.token.role == 'admin';
+    }
+    function isParent(parentUid) {
+      return isSignedIn() && request.auth.uid == parentUid;
     }
 
-    // families/{parentUid}/kids/** … (keep your current rules)
-    match /families/{parentUid}/kids/{kidId} {
-      allow read, write: if isAdmin() || (request.auth != null && request.auth.uid == parentUid);
+    // --- Sample data for the Glimpse page (readable by any signed-in user) ---
+    match /samples/{doc=**} {
+      allow read: if isSignedIn();
+      allow write: if false; // prevent client writes
     }
 
-    match /families/{parentUid}/kids/{kidId}/{sub=**}/{doc} {
-      allow read: if request.auth != null && (isAdmin() || request.auth.uid == parentUid);
--     allow write: if isAdmin() || (request.auth != null && request.auth.uid == parentUid);
-+     // If you want parents read-only, keep admin-only writes:
-+     allow write: if isAdmin();
+    // --- Allowlist used by Blocking Function (admin controls this) ---
+    match /authAllowlist/{emailDocId} {
+      allow read, write: if isAdmin();
     }
 
+    // --- Families space ---
+    // Parent can read their own tree; only admins write at any level by default
+    match /families/{parentUid} {
+      // top-level family docs (if you store anything here)
+      allow read:  if isAdmin() || isParent(parentUid);
+      allow write: if isAdmin();
+
+      // kids collection and ANY nested subcollections
+      match /kids/{kidId} {
+        // kid doc
+        allow read:  if isAdmin() || isParent(parentUid);
+        allow write: if isAdmin();
+
+        // subcollections under a kid (progress, grammar, publicSpeaking, attendance, fees, schedule, etc.)
+        match /{sub=**}/{doc} {
+          allow read:  if isAdmin() || isParent(parentUid);
+          allow write: if isAdmin();
+        }
+      }
+    }
+
+    // --- Everything else: blocked ---
     match /{doc=**} {
       allow read, write: if false;
     }
