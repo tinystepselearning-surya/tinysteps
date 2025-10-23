@@ -62,16 +62,8 @@ jobs:
             echo "No functions/package.json found, skipping install."
           fi
 
-      # 👇 This step must be inside 'steps:' and aligned like others
-      - name: 🧹 Set Artifact Registry cleanup policy (one-time safe)
-        run: |
-          firebase functions:artifacts:setpolicy \
-            --project tinystepselearning-surya \
-            --region asia-south1 \
-            --non-interactive --quiet
-
       - name: 🔥 Deploy Hosting + Functions + Firestore rules
         run: |
           firebase --version
           firebase deploy --only hosting,functions,firestore:rules \
-            --project tinystepselearning-surya --non-interactive
+            --project tinystepselearning-surya --non-interactive --force
