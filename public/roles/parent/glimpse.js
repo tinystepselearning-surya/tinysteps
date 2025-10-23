@@ -13,7 +13,12 @@ const db = getFirestore(app);
 
 // ---------- tiny helpers ----------
 const $ = (q) => document.querySelector(q);
-const li = (t, cls) => { const x=document.createElement("li"); if(cls) x.className=cls; x.textContent=t; return x; };
+const li = (t, cls) => {
+  const x = document.createElement("li");
+  if (cls) x.className = cls;
+  x.textContent = t;
+  return x;
+};
 
 // Chart/canvas safety (avoid crashes if CDN not loaded or canvas absent)
 function hasChart() {
@@ -21,13 +26,16 @@ function hasChart() {
 }
 function getCtx(id) {
   const el = document.getElementById(id);
-  if (!el || !el.getContext) return null;
+  if (!el || typeof el.getContext !== "function") return null;
   return el.getContext("2d");
 }
 
 // ---------- auth box ----------
 const provider = new GoogleAuthProvider();
-provider.setCustomParameters({ prompt: "select_account" });
+try {
+  // shows account chooser
+  provider.setCustomParameters({ prompt: "select_account" });
+} catch (_) { /* noop */ }
 
 function renderAuthBox(user){
   const box = $("#authBox");
@@ -44,10 +52,12 @@ function renderAuthBox(user){
     box.appendChild(who);
 
     btn.textContent = "Sign out";
-    btn.addEventListener("click", () => signOut(auth));
+    btn.addEventListener("click", function () {
+      signOut(auth);
+    });
   } else {
     btn.textContent = "Continue with Google";
-    btn.addEventListener("click", async () => {
+    btn.addEventListener("click", async function () {
       try {
         await signInWithPopup(auth, provider);
         // after sign-in, /parents (rewrite -> /roles/parent/index.html)
@@ -65,23 +75,28 @@ async function checkRoleAndMaybeRedirect(user){
   if (!user) return;
   try {
     const token = await getIdTokenResult(user, true);
-    const role = token.claims.role || null;
-    if (role === "parent") window.location.assign("/parents");
+    const role = token && token.claims ? (token.claims.role || null) : null;
+    if (role === "parent") {
+      window.location.assign("/parents");
+    }
   } catch (e) {
     console.warn("Role check failed:", e);
   }
 }
 
-$("#btnRefreshRole")?.addEventListener("click", async ()=>{
-  if (auth.currentUser) await checkRoleAndMaybeRedirect(auth.currentUser);
-});
+var btnRefresh = document.getElementById("btnRefreshRole");
+if (btnRefresh) {
+  btnRefresh.addEventListener("click", async function () {
+    if (auth.currentUser) await checkRoleAndMaybeRedirect(auth.currentUser);
+  });
+}
 
 // ---------- Firestore reads ----------
 async function readDocs(path){
-  const parts = path.split("/").filter(Boolean);
-  const snap = await getDocs(collection(db, ...parts));
+  // Use single string path to avoid spread (...) for broad compatibility
+  const snap = await getDocs(collection(db, path));
   const out = [];
-  snap.forEach(d => out.push({ id: d.id, ...d.data() }));
+  snap.forEach(function (d) { out.push(Object.assign({ id: d.id }, d.data())); });
   return out;
 }
 
@@ -92,8 +107,8 @@ async function loadPhonics(){
 
   try {
     const items = await readDocs("samples/glimpse/phonics");
-    const labels = items.map(x=>x.title);
-    const values = items.map(x=>Number(x.percent||0));
+    const labels = items.map(function (x){ return x.title; });
+    const values = items.map(function (x){ return Number(x.percent || 0); });
 
     // Chart
     if (labels.length && hasChart()) {
@@ -101,7 +116,7 @@ async function loadPhonics(){
       if (ctx) {
         new Chart(ctx, {
           type: "doughnut",
-          data: { labels, datasets: [{ data: values }] },
+          data: { labels: labels, datasets: [{ data: values }] },
           options: { plugins:{ legend:{ position:"bottom" } }, cutout: "60%" }
         });
       }
@@ -110,7 +125,7 @@ async function loadPhonics(){
     // List
     ul.innerHTML = "";
     if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.percent}%`)));
+    items.forEach(function (x){ ul.appendChild(li((x.title || "") + ": " + (x.percent || 0) + "%")); });
   } catch (e) {
     console.error("Phonics load failed:", e);
     ul.innerHTML = "";
@@ -124,16 +139,16 @@ async function loadGrammar(){
 
   try {
     const items = await readDocs("samples/glimpse/grammar");
-    items.sort((a,b)=>Number(b.score||0)-Number(a.score||0));
-    const labels = items.map(x=>x.title);
-    const values = items.map(x=>Number(x.score||0));
+    items.sort(function (a,b){ return Number(b.score || 0) - Number(a.score || 0); });
+    const labels = items.map(function (x){ return x.title; });
+    const values = items.map(function (x){ return Number(x.score || 0); });
 
     if (labels.length && hasChart()) {
       const ctx = getCtx("chartGrammar");
       if (ctx) {
         new Chart(ctx, {
           type: "bar",
-          data: { labels, datasets: [{ label:"Score", data: values }] },
+          data: { labels: labels, datasets: [{ label:"Score", data: values }] },
           options: {
             indexAxis: "y",
             scales: { x: { suggestedMin: 0, suggestedMax: 100, ticks: { stepSize: 10 } } },
@@ -145,7 +160,7 @@ async function loadGrammar(){
 
     ul.innerHTML = "";
     if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/100`)));
+    items.forEach(function (x){ ul.appendChild(li((x.title || "") + ": " + (x.score || 0) + "/100")); });
   } catch (e) {
     console.error("Grammar load failed:", e);
     ul.innerHTML = "";
@@ -159,15 +174,15 @@ async function loadSpeaking(){
 
   try {
     const items = await readDocs("samples/glimpse/publicSpeaking");
-    const labels = items.map(x=>x.title);
-    const values = items.map(x=>Number(x.score||0));
+    const labels = items.map(function (x){ return x.title; });
+    const values = items.map(function (x){ return Number(x.score || 0); });
 
     if (labels.length && hasChart()) {
       const ctx = getCtx("chartSpeaking");
       if (ctx) {
         new Chart(ctx, {
           type: "radar",
-          data: { labels, datasets: [{ label:"Confidence", data: values, pointRadius: 3 }] },
+          data: { labels: labels, datasets: [{ label:"Confidence", data: values, pointRadius: 3 }] },
           options: {
             scales: { r: { suggestedMin: 0, suggestedMax: 10, ticks: { stepSize: 2 } } },
             plugins: { legend: { display:false } }
@@ -178,7 +193,7 @@ async function loadSpeaking(){
 
     ul.innerHTML = "";
     if (!items.length) ul.appendChild(li("No sample data yet","muted"));
-    items.forEach(x => ul.appendChild(li(`${x.title}: ${x.score}/10`)));
+    items.forEach(function (x){ ul.appendChild(li((x.title || "") + ": " + (x.score || 0) + "/10")); });
   } catch (e) {
     console.error("Speaking load failed:", e);
     ul.innerHTML = "";
@@ -187,7 +202,7 @@ async function loadSpeaking(){
 }
 
 // ---------- lifecycle ----------
-onAuthStateChanged(auth, async (user)=>{
+onAuthStateChanged(auth, async function (user){
   renderAuthBox(user);
 
   // If signed out, show sign-in prompt text
@@ -201,10 +216,16 @@ onAuthStateChanged(auth, async (user)=>{
     return;
   }
 
-  await Promise.allSettled([loadPhonics(), loadGrammar(), loadSpeaking()]);
+  try {
+    await Promise.all([loadPhonics(), loadGrammar(), loadSpeaking()]);
+  } catch (_) { /* swallow */ }
+
   await checkRoleAndMaybeRedirect(user);
 });
 
-onIdTokenChanged(auth, async (user)=>{
+onIdTokenChanged(auth, async function (user){
   if (user) await checkRoleAndMaybeRedirect(user);
 });
+
+// (Optional) explicit export to ensure module context in some bundlers
+export {};
