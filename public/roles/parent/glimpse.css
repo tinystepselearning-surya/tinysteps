@@ -211,3 +211,25 @@ canvas{ width:100% !important; height:auto !important; display:block; }
   .logo-circle{ background: #1f2937; color:#f59e0b; }
   .card{ box-shadow:none; }
 }
+/* ----- Small utilities to remove remaining inline styles ----- */
+.text-center { text-align: center; }
+
+.subhead {
+  margin: 0 0 6px 0;
+  font-size: var(--fs-14);
+  color: var(--muted);
+}
+
+/* Center any CTA row horizontally */
+.cta-row { display: flex; gap: 12px; margin-top: 10px; flex-wrap: wrap; } /* if not already present here */
+.justify-center { justify-content: center; }
+
+/* Optional: tidy the auth box in topbar */
+#authBox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-right: 8px; /* keeps space before the Sign in button */
+  font-size: var(--fs-14);
+  color: var(--muted);
+}
