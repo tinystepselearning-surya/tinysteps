@@ -37,6 +37,15 @@
   --fs-md: 14px;
   --fs-lg: 18px;
   --fs-xl: 24px;
+
+  /* Add-ons */
+  --ok:    #18a05e;
+  --warn:  #c18400;
+  --err:   #c23a2b;
+  --info:  #3a68d8;
+
+  --grad-1: linear-gradient(135deg, color-mix(in oklab, var(--pastel-blue) 65%, #fff), color-mix(in oklab, var(--pastel-lav) 55%, #fff));
+  --grad-2: linear-gradient(135deg, color-mix(in oklab, var(--pastel-mint) 65%, #fff), color-mix(in oklab, var(--pastel-sun) 55%, #fff));
 }
 
 @media (prefers-color-scheme: dark){
@@ -98,6 +107,16 @@ body{
   color: #213048; font-weight: 800; font-size: 12px; box-shadow: var(--shadow-sm);
 }
 
+/* ===== Optional gradient subheader (hero stripe) ===== */
+.subbar{
+  display:flex; align-items:center; gap:12px; padding:12px 20px;
+  border-bottom:1px solid var(--border);
+  background: var(--grad-1);
+  color:#1F2430;
+}
+.subbar .title{ font-size: var(--fs-lg); font-weight: 800; letter-spacing:.2px; }
+.subbar .hint{ color:#2f3b55; font-size: var(--fs-sm); }
+
 /* ================== Cards & Grids ================== */
 .card{
   background: var(--panel);
@@ -120,6 +139,27 @@ body{
   grid-template-columns: 1fr 1fr;
 }
 @media (max-width: 900px){ .grid-2{ grid-template-columns: 1fr; } }
+
+/* ================== Tabs (role/workspace switchers) ================== */
+.tabs{
+  display:flex; flex-wrap:wrap; gap:8px;
+  background: color-mix(in oklab, #fff 70%, var(--pastel-lav) 8%);
+  border:1px solid var(--border); border-radius:12px; padding:8px;
+}
+.tab{
+  --focus: color-mix(in oklab, var(--pastel-blue) 60%, #fff);
+  appearance:none; border:none; background:transparent;
+  padding:8px 12px; border-radius:10px; font-weight:700; cursor:pointer;
+  color:#2E3C55; border:1px solid transparent;
+  transition: background .18s ease, transform .06s ease, border-color .18s ease;
+}
+.tab:hover{ background: color-mix(in oklab, var(--pastel-blue) 18%, #fff); transform: translateY(-1px); }
+.tab[aria-selected="true"]{
+  background: color-mix(in oklab, var(--pastel-blue) 35%, #fff);
+  border-color: color-mix(in oklab, var(--pastel-blue) 65%, var(--border));
+  color:#223049;
+  box-shadow: inset 0 -2px 0 0 color-mix(in oklab, var(--pastel-lav) 50%, #fff);
+}
 
 /* ================== Chips ================== */
 .chips{ display: flex; flex-wrap: wrap; gap: 10px; min-height: 36px; }
@@ -151,7 +191,7 @@ body{
 }
 .stats li{
   background: var(--panel-2);
-  border: 1px solid var(--border);
+  border: 1x solid var(--border);
   border-radius: 12px;
   padding: 12px;
   display: flex; align-items: center; justify-content: space-between;
@@ -159,6 +199,17 @@ body{
   font-weight: 700;
 }
 .stats .label{ color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
+
+/* ===== Progress meter ===== */
+.progress{
+  width:100%; height:10px; background: #EEF2FF; border:1px solid var(--border);
+  border-radius:999px; overflow:hidden; position:relative;
+}
+.progress > .bar{
+  height:100%; width:0%;
+  background: var(--grad-2);
+  transition: width .5s ease;
+}
 
 /* ================== Inputs ================== */
 .input{
@@ -176,6 +227,9 @@ body{
   box-shadow: 0 0 0 4px var(--ring);
   background: #fff;
 }
+
+.input.inline{ height:34px; }
+.select{ composes: input; }
 
 /* ================== Buttons ================== */
 .btn{
@@ -200,9 +254,11 @@ body{
   border-color: color-mix(in oklab, var(--pastel-blue) 40%, var(--border));
 }
 
-.btn-group{ display: flex; gap: 8px; }
-.btn-group .btn{ padding: 7px 12px; }
-
+.btn.primary{
+  background: color-mix(in oklab, var(--pastel-blue) 60%, #fff);
+  border-color: color-mix(in oklab, var(--pastel-blue) 75%, var(--border));
+  color:#142238;
+}
 .btn.success{
   background: #EAF7F0; /* fallback */
   background: color-mix(in oklab, var(--pastel-mint) 55%, #FFFFFF);
@@ -217,6 +273,14 @@ body{
   border-color: color-mix(in oklab, var(--pastel-peach) 65%, var(--border));
   color: #6F2A2A;
 }
+.btn.warning{
+  background: color-mix(in oklab, var(--pastel-sun) 60%, #fff);
+  border-color: color-mix(in oklab, var(--pastel-sun) 70%, var(--border));
+  color:#4f3a00;
+}
+
+.btn-group{ display: flex; gap: 8px; }
+.btn-group .btn{ padding: 7px 12px; }
 
 /* ================== Tables ================== */
 .table-wrap{
@@ -255,6 +319,29 @@ body{
 .table tbody tr:nth-child(2n) td{ background: #FAFCFF; }
 .attCell{ white-space: nowrap; }
 
+/* ===== Density helpers for tables ===== */
+.table.compact thead th,
+.table.compact tbody td{ padding: 8px 10px; }
+
+/* ================== Badges (mastery/labels) ================== */
+.badge{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:4px 8px; border-radius:999px;
+  font-weight:700; font-size: var(--fs-sm);
+  border:1px solid var(--border); background: var(--panel-2); color: var(--text);
+}
+.badge.dot::before{
+  content:""; width:8px; height:8px; border-radius:999px; display:inline-block;
+}
+.badge.ok{ background: color-mix(in oklab, var(--pastel-mint) 35%, #fff); border-color: color-mix(in oklab, var(--pastel-mint) 60%, var(--border)); }
+.badge.ok.dot::before{ background: var(--ok); }
+.badge.warn{ background: color-mix(in oklab, var(--pastel-sun) 40%, #fff); border-color: color-mix(in oklab, var(--pastel-sun) 65%, var(--border)); }
+.badge.warn.dot::before{ background: var(--warn); }
+.badge.err{ background: color-mix(in oklab, var(--pastel-peach) 40%, #fff); border-color: color-mix(in oklab, var(--pastel-peach) 65%, var(--border)); }
+.badge.err.dot::before{ background: var(--err); }
+.badge.info{ background: color-mix(in oklab, var(--pastel-blue) 40%, #fff); border-color: color-mix(in oklab, var(--pastel-blue) 65%, var(--border)); }
+.badge.info.dot::before{ background: var(--info); }
+
 /* ================== Toast ================== */
 .toast{
   position: fixed;
@@ -274,6 +361,101 @@ body{
   transform: translateX(-50%) translateY(0);
 }
 
+/* ================== Toolbar (filters/search/actions) ================== */
+.toolbar{
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+  background: var(--panel);
+  border:1px solid var(--border); border-radius:12px; padding:10px;
+}
+.toolbar .spacer{ flex:1 1 auto; }
+.search{
+  display:flex; align-items:center; gap:8px; padding:6px 10px; border:1px solid var(--border);
+  background: var(--panel-2); border-radius:10px;
+}
+.search input{ border:none; outline:none; background:transparent; color:var(--text); font: inherit; }
+
+/* ================== Kanban (quick teacher updates) ================== */
+.kanban{
+  display:grid; gap:12px; grid-template-columns: repeat(3, minmax(0,1fr));
+}
+@media (max-width: 1000px){ .kanban{ grid-template-columns: 1fr; } }
+.k-col{
+  background: var(--panel); border:1px solid var(--border); border-radius:12px; padding:10px;
+}
+.k-col .k-title{
+  display:flex; align-items:center; justify-content:space-between; gap:8px; margin-bottom:8px;
+  font-weight:800; color:#27334f;
+}
+.k-card{
+  background: var(--panel-2); border:1px solid var(--border); border-radius:12px; padding:10px;
+  box-shadow: var(--shadow-sm); margin:8px 0; transition: transform .08s ease, box-shadow .18s ease;
+}
+.k-card:hover{ transform: translateY(-1px); box-shadow: var(--shadow-md); }
+.k-meta{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+
+/* ================== Empty state ================== */
+.empty{
+  border: 2px dashed color-mix(in oklab, var(--pastel-lav) 45%, var(--border));
+  background: color-mix(in oklab, #fff 85%, var(--pastel-lav) 10%);
+  color: #36415f; text-align:center; padding:24px; border-radius:16px;
+}
+.empty .title{ font-size: var(--fs-lg); font-weight:800; margin-bottom:6px; }
+.empty .hint{ color: var(--muted); }
+
+/* ================== Modal & Drawer ================== */
+.modal{
+  position: fixed; inset: 0; display:none; place-items:center; background: color-mix(in oklab, #000 35%, transparent);
+  z-index: 80; padding: 20px;
+}
+.modal.show{ display:grid; }
+.modal .panel{
+  width:min(720px, 96vw); background: var(--panel); color:var(--text);
+  border:1px solid var(--border); border-radius:16px; box-shadow: var(--shadow-md); padding:16px;
+}
+
+.drawer{
+  position: fixed; inset: 0 0 0 auto; width:min(420px, 92vw); transform: translateX(110%);
+  background: var(--panel); border-left:1px solid var(--border); box-shadow: var(--shadow-md);
+  transition: transform .2s ease; z-index: 75;
+}
+.drawer.show{ transform: translateX(0); }
+
+/* ================== Tooltip & KBD ================== */
+.kbd{
+  display:inline-block; padding:2px 6px; border:1px solid var(--border); border-bottom-width:2px; background: var(--panel-2);
+  border-radius:6px; font-weight:700; font-size: var(--fs-xs); color:#2a3042;
+}
+.tooltip{
+  position: relative; cursor: help;
+}
+.tooltip:hover::after{
+  content: attr(data-tip); position:absolute; left:50%; bottom:calc(100% + 10px); transform: translateX(-50%);
+  background:#21263a; color:#fff; padding:6px 8px; border-radius:8px; font-size: var(--fs-xs); white-space:nowrap;
+  box-shadow: var(--shadow-sm);
+}
+.tooltip:hover::before{
+  content:""; position:absolute; left:50%; bottom:100%; transform: translateX(-50%);
+  border:6px solid transparent; border-top-color:#21263a;
+}
+
+/* ================== Avatar stack (teacher + students) ================== */
+.avatars{ display:flex; align-items:center; }
+.avatar{
+  width:28px; height:28px; border-radius:999px; border:2px solid #fff; box-shadow: var(--shadow-sm);
+  background:#dfe7ff; display:grid; place-items:center; font-weight:800; color:#2a3350;
+}
+.avatars .avatar + .avatar{ margin-left:-10px; }
+
+/* ================== Skeleton loaders ================== */
+.skel{
+  --blink: color-mix(in oklab, #fff 70%, var(--pastel-lav) 15%);
+  background: linear-gradient(90deg, transparent, var(--blink), transparent);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s infinite linear;
+  border-radius:10px;
+}
+@keyframes shimmer{ to{ background-position: -200% 0; } }
+
 /* ================== Utilities & A11y ================== */
 .muted{ color: var(--muted); }
 .sr-only{
@@ -283,7 +465,7 @@ body{
 
 /* Reduced motion */
 @media (prefers-reduced-motion: reduce){
-  *, *::before, *::after{ transition: none !important; }
+  *, *::before, *::after{ transition: none !important; animation: none !important; }
 }
 
 /* Focus-visible for keyboard users */
@@ -312,9 +494,25 @@ body{
   color: #6B2A2A;
 }
 
-/* Print */
+/* ================== Chart.js polish (optional if used) ================== */
+.chart-card{
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 16px;
+  box-shadow: var(--shadow-sm);
+}
+.chart-legend{
+  display:flex; flex-wrap:wrap; gap:10px; margin-top:10px;
+}
+.chart-legend .item{
+  display:flex; align-items:center; gap:6px; font-size: var(--fs-sm); color:#29324d; font-weight:700;
+}
+.chart-legend .swatch{ width:10px; height:10px; border-radius:2px; background:#a0baff; }
+
+/* ================== Print ================== */
 @media print{
-  .topbar, #toast { display: none !important; }
+  .topbar, #toast, .subbar { display: none !important; }
   .card, .table-wrap { box-shadow: none !important; }
   body { background: #fff; color: #000; }
   .table thead th { background: #EFF3FF !important; color: #0F172A !important; }
