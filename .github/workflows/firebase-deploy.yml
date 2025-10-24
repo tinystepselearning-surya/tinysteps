@@ -23,7 +23,7 @@ jobs:
         run: |
           echo "== gcloud version =="
           gcloud --version
-          echo "== Active account (must be tiny-steps-admin@...) =="
+          echo "== Active account (must be your service account) =="
           gcloud auth list --filter=status:ACTIVE --format='value(account)'
           echo "== Active project (must be tinystepselearning-surya) =="
           gcloud config get-value project
@@ -44,23 +44,31 @@ jobs:
           ls -la
           echo "--- functions ---"
           ls -la functions || true
-          if [ -f functions/package.json ]; then cat functions/package.json; fi
+          if [ -f functions/package.json ]; then echo "functions/package.json:" && cat functions/package.json; fi
+          if [ -f functions/tsconfig.json ]; then echo "functions/tsconfig.json:" && cat functions/tsconfig.json; fi
 
-      - name: 📦 Install Functions deps (ci if lock, else install)
+      - name: 📦 Install Functions deps
+        if: ${{ hashFiles('functions/package.json') != '' }}
+        working-directory: functions
         run: |
-          if [ -f functions/package.json ]; then
-            cd functions
-            if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-              echo "Using npm ci (lockfile found)"
-              npm ci --no-audit --no-fund
-            else
-              echo "No lockfile found → using npm install"
-              npm install --no-audit --no-fund
-              npm install --package-lock-only --no-audit --no-fund || true
-            fi
+          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
+            echo "Using npm ci (lockfile found)"
+            npm ci --no-audit --no-fund
           else
-            echo "No functions/package.json found, skipping install."
+            echo "No lockfile found → using npm install"
+            npm install --no-audit --no-fund
           fi
+
+      # 👇 NEW: build step so TypeScript -> lib/index.js exists
+      - name: 🏗️ Build Functions (TypeScript → lib/)
+        if: ${{ hashFiles('functions/tsconfig.json') != '' }}
+        working-directory: functions
+        run: |
+          npm run build
+          echo "Built files in functions/lib:"
+          ls -la lib || true
+          # fail early if main output missing
+          test -f lib/index.js || (echo "❌ Missing functions/lib/index.js — build failed" && exit 1)
 
       - name: 🔥 Deploy Hosting + Functions + Firestore rules
         run: |
