@@ -29,7 +29,17 @@
           { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=()" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://cdn.jsdelivr.net 'unsafe-eval'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://cdn.jsdelivr.net; img-src 'self' data: https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+            "value":
+"default-src 'self'; \
+script-src 'self' https://www.gstatic.com https://www.google.com https://www.google-analytics.com 'unsafe-inline' 'unsafe-eval'; \
+style-src 'self' 'unsafe-inline'; \
+img-src 'self' data: https://www.gstatic.com; \
+font-src 'self' data:; \
+connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net; \
+frame-src https://www.google.com https://www.gstatic.com; \
+frame-ancestors 'none'; \
+base-uri 'self'; \
+form-action 'self';"
           }
         ]
       },
@@ -41,46 +51,23 @@
           { "key": "X-Content-Type-Options", "value": "nosniff" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://cdn.jsdelivr.net 'unsafe-eval'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://cdn.jsdelivr.net; img-src 'self' data: https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+            "value":
+"default-src 'self'; \
+script-src 'self' https://www.gstatic.com https://www.google.com 'unsafe-inline' 'unsafe-eval'; \
+style-src 'self' 'unsafe-inline'; \
+img-src 'self' data: https://www.gstatic.com; \
+font-src 'self' data:; \
+connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com; \
+frame-src https://www.google.com https://www.gstatic.com; \
+frame-ancestors 'none'; \
+base-uri 'self'; \
+form-action 'self';"
           }
         ]
-      },
-      {
-        "source": "/parent/**",
-        "headers": [
-          { "key": "X-Frame-Options", "value": "DENY" },
-          { "key": "Referrer-Policy", "value": "no-referrer" },
-          { "key": "X-Content-Type-Options", "value": "nosniff" },
-          {
-            "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.recaptcha.net https://cdn.jsdelivr.net 'unsafe-eval'; connect-src 'self' https://www.gstatic.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://cdn.jsdelivr.net; img-src 'self' data: https://www.gstatic.com https://www.google.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; frame-src https://www.google.com https://www.gstatic.com https://www.recaptcha.net https://accounts.google.com https://apis.google.com; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
-          }
-        ]
-      },
-      { "source": "/admin/*.js",  "headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      { "source": "/admin/*.css", "headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      { "source": "/roles/**/*.js", "headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      { "source": "/roles/**/*.css","headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      { "source": "/parent/*.js",  "headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      { "source": "/parent/*.css", "headers": [ { "key": "Cache-Control", "value": "public, max-age=300" } ] },
-      {
-        "source": "**/*.@(css|js)",
-        "headers": [ { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ]
-      },
-      {
-        "source": "**/*.@(png|jpg|jpeg|gif|svg|webp|ico|woff|woff2|ttf|otf)",
-        "headers": [ { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" } ]
       }
     ],
     "redirects": [
       { "source": "/index.html", "destination": "/", "type": 301 }
     ]
-  },
-  "firestore": {
-    "rules": "firestore.rules",
-    "indexes": "firestore.indexes.json"
-  },
-  "functions": {
-    "source": "functions"
   }
 }
