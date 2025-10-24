@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <title>Seed Demo Data</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+</head>
+<body>
+  <h1>Seed Demo Data</h1>
+  <p>Signed in as: <span id="who">…</span></p>
+  <button id="seedBtn" disabled>Seed Demo Data</button>
+  <pre id="out" style="white-space:pre-wrap"></pre>
+
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, getIdTokenResult } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
+    import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
+
+    const app = getApps().length ? getApps()[0] : initializeApp({
+      apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
+      authDomain: "tinystepselearning-surya.firebaseapp.com",
+      projectId: "tinystepselearning-surya",
+    });
+
+    // App Check (since the callable enforces it)
+    initializeAppCheck(app, {
+      // TODO: replace with your real site key; for dev you can use debug mode (see note below)
+      provider: new ReCaptchaV3Provider("RECAPTCHA_V3_SITE_KEY"),
+      isTokenAutoRefreshEnabled: true,
+    });
+
+    const auth = getAuth(app);
+    const functions = getFunctions(app, "asia-south1");
+    const who = document.getElementById("who");
+    const seedBtn = document.getElementById("seedBtn");
+    const out = document.getElementById("out");
+
+    onAuthStateChanged(auth, async (user) => {
+      if (!user) {
+        who.textContent = "Not signed in. Please sign in as admin.";
+        return;
+      }
+      who.textContent = user.email || user.uid;
+
+      // ADMIN GUARD
+      const token = await getIdTokenResult(user, true);
+      if (token.claims?.role !== "admin") {
+        out.textContent = "You are signed in, but not an admin. Ask an admin to grant role: 'admin'.";
+        return;
+      }
+
+      seedBtn.disabled = false;
+      seedBtn.onclick = async () => {
+        seedBtn.disabled = true;
+        seedBtn.textContent = "Seeding…";
+        try {
+          const fn = httpsCallable(functions, "seedDemoData");
+          const res = await fn({});
+          out.textContent = JSON.stringify(res.data, null, 2);
+          alert("Seeding complete ✅");
+        } catch (e) {
+          console.error(e);
+          out.textContent = String(e);
+          alert("Seeding failed ❌");
+        } finally {
+          seedBtn.disabled = false;
+          seedBtn.textContent = "Seed Demo Data";
+        }
+      };
+    });
+
+    // DEV NOTE: If you don't have a reCAPTCHA v3 site key yet, enable debug mode locally once:
+    // localStorage.setItem('firebase-app-check-debug-token', 'true'); location.reload();
+  </script>
+</body>
+</html>
