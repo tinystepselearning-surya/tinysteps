@@ -3,37 +3,345 @@
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
-  <title>Tiny Steps — RM</title>
+  <title>Tiny Steps — Relationship Manager</title>
   <meta name="robots" content="noindex,nofollow"/>
-  <link rel="stylesheet" href="/shared/ui.css"/>
-  <link rel="stylesheet" href="./rm.css"/>
+
+  <!-- Styles -->
+  <link rel="stylesheet" href="/shared/ui.css" />
+  <link rel="stylesheet" href="/roles/rm/rm.css" />
+
+  <!-- Theme -->
+  <meta name="theme-color" content="#111"/>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><div class="logo-circle">TS</div><span>Relationship Manager</span></div>
-    <div><button id="signOutBtn" class="btn">Sign out</button></div>
+  <!-- Top bar -->
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <div class="logo-circle" aria-hidden="true">TS</div>
+      <span>Relationship Manager</span>
+    </div>
+
+    <div class="topbar-actions">
+      <div class="search-wrap" role="search">
+        <input id="globalSearch" class="input" type="search" placeholder="Search students, parents, teachers…" aria-label="Search"/>
+      </div>
+      <button id="signOutBtn" class="btn" aria-label="Sign out">Sign out</button>
+    </div>
   </header>
 
-  <main class="wrap">
-    <section class="card">
-      <h1>RM Dashboard</h1>
-      <p class="muted" id="welcome">Loading…</p>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Leads</h2>
-          <ul id="leadsList" class="muted">Loading…</ul>
-        </div>
-        <div class="card">
-          <h2>Follow-ups Today</h2>
-          <ul id="followupsList" class="muted">Loading…</ul>
+  <main class="wrap" role="main">
+    <aside class="filters" aria-label="Filters">
+      <div class="card">
+        <h2 class="card-title">Filters</h2>
+        <div class="stack sm">
+          <label class="label">Teacher</label>
+          <select id="filterTeacher" class="select" multiple aria-label="Filter by teacher"></select>
+
+          <label class="label">Status</label>
+          <select id="filterStatus" class="select" aria-label="Filter by status">
+            <option value="all">All</option>
+            <option value="active" selected>Active</option>
+            <option value="paused">Paused</option>
+            <option value="ended">Ended</option>
+          </select>
+
+          <label class="label">Area</label>
+          <select id="filterArea" class="select" aria-label="Filter by area">
+            <option value="all" selected>All</option>
+            <option value="phonics">Phonics</option>
+            <option value="grammar">Grammar</option>
+            <option value="speaking">Public Speaking</option>
+          </select>
+
+          <label class="label">Date Range</label>
+          <input id="filterFrom" class="input" type="date" aria-label="From date"/>
+          <input id="filterTo" class="input" type="date" aria-label="To date"/>
+
+          <button id="clearFiltersBtn" class="btn ghost">Clear filters</button>
         </div>
       </div>
+
+      <div class="card kpis" aria-live="polite">
+        <h2 class="card-title">Today</h2>
+        <div class="kpi-grid">
+          <div class="kpi">
+            <div class="kpi-value" id="kpiClasses">0</div>
+            <div class="kpi-label">Classes</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-value" id="kpiMinutes">0</div>
+            <div class="kpi-label">Minutes taught</div>
+          </div>
+          <div class="kpi">
+            <div class="kpi-value" id="kpiActiveTeachers">0</div>
+            <div class="kpi-label">Active teachers</div>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="content">
+      <!-- Tabs -->
+      <nav class="tabs" role="tablist" aria-label="Primary">
+        <button class="tab active" role="tab" aria-selected="true" aria-controls="panel-assignments" id="tab-assignments">Assignments</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-monitor" id="tab-monitor">Daily Monitor</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-students" id="tab-students">Students</button>
+        <button class="tab" role="tab" aria-selected="false" aria-controls="panel-comm" id="tab-comm">Communication</button>
+      </nav>
+
+      <!-- Assignments -->
+      <section id="panel-assignments" class="panel active" role="tabpanel" aria-labelledby="tab-assignments">
+        <div class="panel-head">
+          <h2>Assignments</h2>
+          <div class="panel-actions">
+            <button id="btnAssign" class="btn">New Assignment</button>
+            <label for="csvUpload" class="btn ghost">Bulk import CSV</label>
+            <input id="csvUpload" type="file" accept=".csv" hidden />
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="table" aria-describedby="assignTableCaption">
+              <caption id="assignTableCaption" class="sr-only">Parent-Kid-Teacher assignments</caption>
+              <thead>
+                <tr>
+                  <th>Student</th>
+                  <th>Parent</th>
+                  <th>Teacher</th>
+                  <th>Status</th>
+                  <th>Updated</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody id="assignmentsTbody">
+                <!-- JS will render rows -->
+              </tbody>
+            </table>
+          </div>
+          <div class="table-footer">
+            <button id="assignPrev" class="btn ghost" disabled>Prev</button>
+            <span id="assignPageInfo" class="muted">Page 1</span>
+            <button id="assignNext" class="btn ghost" disabled>Next</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Daily Monitor -->
+      <section id="panel-monitor" class="panel" role="tabpanel" aria-labelledby="tab-monitor" hidden>
+        <div class="panel-head">
+          <h2>Daily Monitor</h2>
+          <div class="panel-actions">
+            <button id="refreshMonitor" class="btn ghost">Refresh</button>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">Teachers today</h3>
+            <div class="table-wrap">
+              <table class="table">
+                <thead>
+                  <tr>
+                    <th>Teacher</th>
+                    <th>Classes</th>
+                    <th>Minutes</th>
+                    <th>Students</th>
+                    <th>Details</th>
+                  </tr>
+                </thead>
+                <tbody id="monitorTeachersTbody">
+                  <!-- JS render -->
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">Alerts</h3>
+            <ul id="monitorAlerts" class="list">
+              <!-- e.g., “No class marked for 3 days” -->
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <!-- Students -->
+      <section id="panel-students" class="panel" role="tabpanel" aria-labelledby="tab-students" hidden>
+        <div class="panel-head">
+          <h2>Students</h2>
+          <div class="panel-actions">
+            <input id="studentSearch" class="input" type="search" placeholder="Search students…" aria-label="Search students"/>
+          </div>
+        </div>
+
+        <div id="studentsGrid" class="cards-grid">
+          <!-- Each student card (summary like Parent view) -->
+          <!-- Template (cloned by JS):
+          <article class="card student-card" data-student-id="">
+            <header class="student-head">
+              <div class="avatar" aria-hidden="true">👦</div>
+              <div>
+                <h3 class="student-name">Name</h3>
+                <div class="muted student-meta">Parent · Teacher</div>
+              </div>
+              <button class="btn ghost open-details">Open</button>
+            </header>
+            <div class="student-metrics">
+              <div class="metric">
+                <div class="metric-label">Phonics</div>
+                <div class="metric-bar"><span style="width:0%"></span></div>
+                <div class="metric-value">0%</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Grammar</div>
+                <div class="metric-bar"><span style="width:0%"></span></div>
+                <div class="metric-value">0%</div>
+              </div>
+              <div class="metric">
+                <div class="metric-label">Speaking</div>
+                <div class="metric-bar"><span style="width:0%"></span></div>
+                <div class="metric-value">0%</div>
+              </div>
+            </div>
+            <footer class="student-foot">
+              <button class="btn tiny view-progress">View Progress</button>
+              <button class="btn tiny ghost view-curriculum">View Curriculum</button>
+              <button class="btn tiny ghost view-attendance">Attendance</button>
+            </footer>
+          </article>
+          -->
+        </div>
+
+        <!-- Drawer for Student Detail -->
+        <aside id="studentDrawer" class="drawer" aria-hidden="true" aria-labelledby="studentDrawerTitle" role="dialog">
+          <div class="drawer-panel">
+            <header class="drawer-head">
+              <h3 id="studentDrawerTitle">Student detail</h3>
+              <button id="closeStudentDrawer" class="icon-btn" aria-label="Close drawer">✕</button>
+            </header>
+
+            <section class="drawer-body">
+              <div id="studentDetailSummary" class="stack md">
+                <!-- JS injects mastery %, last topics, evidence -->
+              </div>
+
+              <div class="tabs sm" role="tablist" aria-label="Student details">
+                <button class="tab sm active" role="tab" aria-selected="true" aria-controls="sd-progress" id="sd-tab-progress">Progress</button>
+                <button class="tab sm" role="tab" aria-selected="false" aria-controls="sd-curriculum" id="sd-tab-curriculum">Curriculum</button>
+                <button class="tab sm" role="tab" aria-selected="false" aria-controls="sd-attendance" id="sd-tab-attendance">Attendance</button>
+              </div>
+
+              <section id="sd-progress" class="subpanel active" role="tabpanel" aria-labelledby="sd-tab-progress">
+                <div id="sdProgressList" class="stack md"></div>
+              </section>
+
+              <section id="sd-curriculum" class="subpanel" role="tabpanel" aria-labelledby="sd-tab-curriculum" hidden>
+                <div id="sdCurriculumList" class="stack md"></div>
+              </section>
+
+              <section id="sd-attendance" class="subpanel" role="tabpanel" aria-labelledby="sd-tab-attendance" hidden>
+                <div class="table-wrap">
+                  <table class="table">
+                    <thead>
+                      <tr><th>Date</th><th>Type</th><th>Minutes</th><th>Marked by</th></tr>
+                    </thead>
+                    <tbody id="sdAttendanceTbody"></tbody>
+                  </table>
+                </div>
+              </section>
+            </section>
+          </div>
+          <div class="drawer-mask" id="studentDrawerMask" tabindex="-1"></div>
+        </aside>
+      </section>
+
+      <!-- Communication -->
+      <section id="panel-comm" class="panel" role="tabpanel" aria-labelledby="tab-comm" hidden>
+        <div class="panel-head">
+          <h2>Communication</h2>
+          <div class="panel-actions">
+            <button id="btnNewTicket" class="btn">New Ticket</button>
+            <select id="ticketStatusFilter" class="select">
+              <option value="all">All</option>
+              <option value="open" selected>Open</option>
+              <option value="pending-teacher">Pending Teacher</option>
+              <option value="pending-parent">Pending Parent</option>
+              <option value="resolved">Resolved</option>
+              <option value="closed">Closed</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <h3 class="card-title">Inbox</h3>
+            <ul id="ticketsList" class="tickets">
+              <!-- JS render tickets -->
+            </ul>
+          </div>
+
+          <div class="card">
+            <h3 class="card-title">Thread</h3>
+            <div id="ticketThread" class="thread">
+              <div class="muted">Select a ticket to view messages.</div>
+            </div>
+            <form id="ticketComposer" class="composer" aria-label="Send message" hidden>
+              <textarea id="ticketMsg" class="input" rows="3" placeholder="Type a message…"></textarea>
+              <div class="composer-actions">
+                <input id="ticketFile" type="file" hidden multiple />
+                <button type="button" id="btnAttach" class="btn ghost">Attach</button>
+                <button type="submit" class="btn">Send</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </section>
     </section>
   </main>
 
-  <script type="module" src="/shared/firebase-init.js"></script>
-  <script type="module" src="/shared/guard.js"></script>
-  <script type="module" src="./rm.js"></script>
+  <!-- Assignment Modal -->
+  <dialog id="assignModal" class="modal" aria-labelledby="assignTitle" aria-modal="true">
+    <form method="dialog" class="modal-panel" id="assignForm">
+      <header class="modal-head">
+        <h3 id="assignTitle">New Assignment</h3>
+        <button type="button" class="icon-btn" id="assignClose" aria-label="Close">✕</button>
+      </header>
+
+      <section class="modal-body">
+        <div class="grid-2">
+          <div class="stack sm">
+            <label class="label" for="assignParent">Parent</label>
+            <select id="assignParent" class="select" required></select>
+          </div>
+          <div class="stack sm">
+            <label class="label" for="assignStudent">Student</label>
+            <select id="assignStudent" class="select" required></select>
+          </div>
+          <div class="stack sm">
+            <label class="label" for="assignTeacher">Teacher</label>
+            <select id="assignTeacher" class="select" required></select>
+          </div>
+          <div class="stack sm">
+            <label class="label" for="assignStatus">Status</label>
+            <select id="assignStatus" class="select">
+              <option value="active" selected>Active</option>
+              <option value="paused">Paused</option>
+              <option value="ended">Ended</option>
+            </select>
+          </div>
+        </div>
+        <p class="muted">This will update the student’s assignment and mirror links for parent/teacher.</p>
+      </section>
+
+      <footer class="modal-foot">
+        <button type="submit" class="btn">Save</button>
+        <button type="button" class="btn ghost" id="assignCancel">Cancel</button>
+      </footer>
+    </form>
+  </dialog>
+
+  <!-- Scripts -->
+  <script type="module" src="/roles/rm/rm.js"></script>
 </body>
 </html>
-
