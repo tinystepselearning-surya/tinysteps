@@ -53,39 +53,94 @@ async function userToDTO(u) {
   };
 }
 
-/* ---------------- Admin: Create User ---------------- */
+/* ---------------- Admin: Create User (safe sequence, no Auth in tx) ---------------- */
 export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   await ensureIsAdmin(req);
   const { displayName, email, password, role = "parent", phone = null, dob = null, username } = req.data || {};
   if (!email || !password) throw new HttpsError("invalid-argument", "email and password are required.");
+  if (String(password).length < 6) throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
 
-  const uname = validateUsername(username);
+  const uname = username ? validateUsername(username) : null;
   const emailLc = normalizeEmail(email);
 
-  let record;
-  if (uname) {
-    // reserve username atomically
-    const unameRef = db.doc(`${USERNAMES_COLLECTION}/${uname}`);
+  const unameRef = uname ? db.doc(`${USERNAMES_COLLECTION}/${uname}`) : null;
+
+  // Step 1: Reserve the username (if any) in a Firestore tx (NO auth calls inside)
+  if (unameRef) {
     await db.runTransaction(async (tx) => {
-      const ex = await tx.get(unameRef);
-      if (ex.exists) throw new HttpsError("already-exists", "Username taken.");
-      record = await auth.createUser({ email: emailLc, password, displayName: displayName || undefined });
-      tx.set(unameRef, { uid: record.uid, email: emailLc, createdAt: FieldValue.serverTimestamp() });
-      tx.set(db.doc(`${USERS_COLLECTION}/${record.uid}`), {
-        username: uname, phone, dob, role, createdAt: FieldValue.serverTimestamp()
-      }, { merge: true });
+      const snap = await tx.get(unameRef);
+      if (snap.exists) throw new HttpsError("already-exists", "Username taken.");
+      tx.set(unameRef, {
+        status: "reserved",
+        email: emailLc,
+        reservedAt: FieldValue.serverTimestamp()
+      });
     });
-  } else {
-    record = await auth.createUser({ email: emailLc, password, displayName: displayName || undefined });
-    await db.doc(`${USERS_COLLECTION}/${record.uid}`).set({
-      phone, dob, role, createdAt: FieldValue.serverTimestamp()
-    }, { merge: true });
   }
 
-  await auth.setCustomUserClaims(record.uid, { role });
-  await auth.revokeRefreshTokens(record.uid);
-  return await userToDTO(await auth.getUser(record.uid));
+  let record = null;
+  try {
+    // Step 2: Create the Auth user (outside transaction)
+    record = await auth.createUser({ email: emailLc, password, displayName: displayName || undefined });
+
+    // Step 3: Set custom claims + revoke tokens
+    await auth.setCustomUserClaims(record.uid, { role });
+    await auth.revokeRefreshTokens(record.uid);
+
+    // Step 4: Write user profile + finalize username mapping (outside tx)
+    const userDocRef = db.doc(`${USERS_COLLECTION}/${record.uid}`);
+    const batch = db.batch();
+    batch.set(userDocRef, {
+      phone, dob, role, username: uname ?? null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp()
+    }, { merge: true });
+    if (unameRef) {
+      batch.set(unameRef, {
+        status: "active",
+        uid: record.uid,
+        email: emailLc,
+        createdAt: FieldValue.serverTimestamp(),
+        updatedAt: FieldValue.serverTimestamp()
+      }, { merge: true });
+    }
+    await batch.commit();
+
+    // Step 5: Return DTO
+    return await userToDTO(await auth.getUser(record.uid));
+  } catch (err) {
+  // Rollback reservation if we failed after reserving
+  if (unameRef) {
+    try { await unameRef.delete(); } catch (_) { /* best-effort */ }
+  }
+
+  // Map common Firebase Auth admin errors to proper callable errors
+  const code = err?.code || err?.errorInfo?.code || "";
+  const msg  = err?.message || code || "unknown";
+
+  // Known Admin SDK error codes:
+  // auth/email-already-exists, auth/invalid-password, auth/invalid-email, auth/uid-already-exists
+  if (code === "auth/email-already-exists") {
+    throw new HttpsError("already-exists", "Email already in use.");
+  }
+  if (code === "auth/invalid-password") {
+    throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
+  }
+  if (code === "auth/invalid-email") {
+    throw new HttpsError("invalid-argument", "Invalid email format.");
+  }
+  if (code === "auth/uid-already-exists") {
+    throw new HttpsError("already-exists", "User already exists.");
+  }
+
+  // Username reservation conflict (from our tx)
+  if (err instanceof HttpsError) throw err;
+
+  // Fallback
+  throw new HttpsError("internal", `adminCreateUser failed: ${msg}`);
+}
 });
+
 
 /* ---------------- Admin: List Users ---------------- */
 export const adminListUsers = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
