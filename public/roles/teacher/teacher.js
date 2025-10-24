@@ -1,4 +1,4 @@
-// Tiny Steps — Teacher Front-End (v1)
+// Tiny Steps — Teacher Front-End (v2, UI-wired)
 // Path: public/roles/teacher/teacher.js
 
 import {
@@ -12,7 +12,7 @@ import {
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
 import {
   getFirestore, doc, getDoc, collection, getDocs, query, where,
-  setDoc, serverTimestamp
+  setDoc, serverTimestamp, addDoc, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 // ---- Config (same project)
@@ -40,6 +40,7 @@ const db   = getFirestore(app);
 
 // ---- DOM helpers
 const $  = (s, r=document) => r.querySelector(s);
+const $$ = (s, r=document) => Array.from(r.querySelectorAll(s));
 const setText = (el, v) => { if (el) el.textContent = String(v); };
 const escapeHtml = (s) => String(s || '').replace(/[&<>"']/g, c => ({
   '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":"&#39;"
@@ -51,13 +52,22 @@ const toast = (msg)=>{
   clearTimeout(t._t);
   t._t = setTimeout(()=> t.classList.remove('show'), 2200);
 };
+const setHidden = (el, hide=true) => {
+  if (!el) return;
+  el.hidden = hide;
+  el.classList.toggle('show', !hide);
+};
 
 // ---- UI elements
 $('#signOutBtn')?.addEventListener('click', async ()=>{
   await signOut(auth);
   window.location.href = '/admin/login.html';
 });
-setText($('#todayLabel'), new Date().toLocaleDateString());
+
+// Set today labels (subbar + card clone)
+const todayStr = new Date().toLocaleDateString();
+setText($('#todayLabel'), todayStr);
+setText($('#todayLabelClone'), todayStr);
 
 // ---- State
 let teacherUid = null;
@@ -86,6 +96,14 @@ onAuthStateChanged(auth, async (user) => {
 
     teacherUid = user.uid;
     setText($('#welcome'), `Hello, ${user.email || 'Teacher'}!`);
+    setText($('#welcomeName'), user.displayName || user.email || 'Teacher');
+
+    wireTabs();
+    wireToolbar();
+    wireModalAndDrawer();
+    wireQuickActions();
+    wireSearchHotkey();
+
     await loadTeacherClasses();
   } catch (e) {
     console.error('Guard failed:', e);
@@ -109,6 +127,7 @@ async function loadTeacherClasses(){
       await selectClass(classes[0]);
     } else {
       $('#classesList') && ( $('#classesList').innerHTML = '<li class="muted">No classes assigned</li>' );
+      updateProgressBar(0);
     }
   } catch (e) {
     console.error('loadTeacherClasses:', e);
@@ -117,7 +136,7 @@ async function loadTeacherClasses(){
 }
 
 function renderClassChips(ids){
-  // Support your previous sidebar list if present
+  // Support previous sidebar list if present
   const list = $('#classesList');
   if (list) {
     list.innerHTML = '';
@@ -136,7 +155,7 @@ function renderClassChips(ids){
     }
   }
 
-  // Support new chip container if present
+  // New chip container
   const chips = $('#classChips');
   if (chips) {
     chips.innerHTML = '';
@@ -155,7 +174,19 @@ function renderClassChips(ids){
 async function selectClass(classId){
   activeClass = classId;
   setText($('#activeClass'), `(${classId})`);
+  highlightActiveClassChip(classId);
   await refreshRosterAndAttendance();
+  // Optionally reload curriculum/progress panes
+  loadOverallProgress().catch(()=>{}); // non-blocking
+  hydrateKanban().catch(()=>{});
+  hydrateProgressTable().catch(()=>{});
+}
+
+function highlightActiveClassChip(classId){
+  $$('#classChips .chip').forEach(c=>{
+    c.classList.toggle('active', c.textContent === classId);
+    c.setAttribute('aria-selected', c.textContent === classId ? 'true' : 'false');
+  });
 }
 
 $('#refreshBtn')?.addEventListener('click', refreshRosterAndAttendance);
@@ -235,8 +266,10 @@ function renderRoster(){
   for (const s of list){
     const present = !!attendanceMap[s.uid];
     const tr = document.createElement('tr');
+
+    // Row with clickable name to open drawer
     tr.innerHTML = `
-      <td>${escapeHtml(s.displayName || '')}</td>
+      <td><button class="btn ghost" data-open-drawer="${s.uid}" aria-label="Open ${escapeHtml(s.displayName||'Student')}">${escapeHtml(s.displayName || '')}</button></td>
       <td>${escapeHtml(s.username || '')}</td>
       <td>${escapeHtml(s.dob || '')}</td>
       <td>${escapeHtml(s.parentPhone || s.parentEmail || '')}</td>
@@ -250,17 +283,27 @@ function renderRoster(){
     tbody.appendChild(tr);
   }
 
-  // Wire buttons
+  // Attendance buttons
   tbody.querySelectorAll('button[data-act]').forEach(btn=>{
     btn.addEventListener('click', async (ev)=>{
       const b = ev.currentTarget;
       const uid = b.getAttribute('data-uid');
       const act = b.getAttribute('data-act'); // 'present' | 'absent'
       await markAttendance(uid, act === 'present');
-      // update UI immediately
       attendanceMap[uid] = (act === 'present');
       renderRoster();
       renderSummary();
+    });
+  });
+
+  // Drawer openers
+  tbody.querySelectorAll('button[data-open-drawer]').forEach(btn=>{
+    btn.addEventListener('click', async (ev)=>{
+      const uid = ev.currentTarget.getAttribute('data-open-drawer');
+      const student = roster.find(r=>r.uid === uid);
+      if (student) {
+        await openStudentDrawer(student);
+      }
     });
   });
 
@@ -302,7 +345,357 @@ function renderSummary(){
 }
 
 function setSummaryCounts(p, a, t){
+  // KPI card
   setText($('#statPresent'), p);
   setText($('#statAbsent'),  a);
   setText($('#statTotal'),   t);
+  // "Today's Summary" card (secondary IDs)
+  setText($('#tPresent'), p);
+  setText($('#tAbsent'),  a);
+  setText($('#tTotal'),   t);
+}
+
+// ===============================
+// Overall Progress Bar (avg mastery%)
+// Reads /students/{id}/summary (phonics/grammar/speaking mastery %) and averages.
+// Non-blocking; if not found, stays at 0.
+// ===============================
+async function loadOverallProgress(){
+  if (!activeClass) { updateProgressBar(0); return; }
+  try{
+    // Reuse roster (already loaded)
+    if (!roster.length) { updateProgressBar(0); return; }
+
+    // Limit reads defensively to avoid quota spikes (e.g., first 25 students)
+    const sample = roster.slice(0, 25);
+    let sum = 0, count = 0;
+
+    // For each student, try /students/{uid}/summary
+    await Promise.all(sample.map(async s=>{
+      try{
+        const snap = await getDoc(doc(db, 'students', s.uid, 'summary', 'latest'));
+        if (snap.exists()){
+          const d = snap.data();
+          // expect e.g., { phonicsPct: n, grammarPct: n, speakingPct: n }
+          const vals = ['phonicsPct','grammarPct','speakingPct']
+            .map(k => Number(d?.[k] ?? 0))
+            .filter(n => Number.isFinite(n));
+          if (vals.length){
+            const avg = vals.reduce((a,b)=>a+b,0) / vals.length;
+            sum += avg; count++;
+          }
+        }
+      }catch{}
+    }));
+
+    const pct = count ? Math.round(sum / count) : 0;
+    updateProgressBar(pct);
+  }catch(e){
+    console.warn('loadOverallProgress:', e);
+    updateProgressBar(0);
+  }
+}
+
+function updateProgressBar(pct){
+  const bar = $('#overallProgressBar');
+  if (!bar) return;
+  const clamped = Math.max(0, Math.min(100, Number(pct)||0));
+  bar.style.width = clamped + '%';
+  bar.setAttribute('aria-valuenow', String(clamped));
+}
+
+// ===============================
+// Tabs
+// ===============================
+function wireTabs(){
+  const tabs = $$('.tabs .tab');
+  const panes = {
+    'tab-attendance': $('#pane-attendance'),
+    'tab-curriculum': $('#pane-curriculum'),
+    'tab-progress':   $('#pane-progress'),
+    'tab-quick':      $('#pane-quick'),
+  };
+
+  function activate(id){
+    tabs.forEach(t=>{
+      const on = (t.id === id);
+      t.setAttribute('aria-selected', on ? 'true' : 'false');
+    });
+    Object.entries(panes).forEach(([tid, pane])=>{
+      setHidden(pane, tid !== id);
+    });
+  }
+
+  tabs.forEach(t => {
+    t.addEventListener('click', ()=> activate(t.id));
+  });
+
+  // default
+  activate('tab-attendance');
+}
+
+// ===============================
+// Toolbar, Export & Add Note (modal)
+// ===============================
+function wireToolbar(){
+  $('#btnExport')?.addEventListener('click', ()=>{
+    if (!roster.length) return toast('No data to export');
+    const rows = [
+      ['Name','Username','DOB','Parent','Attendance']
+    ];
+    roster.forEach(s=>{
+      rows.push([
+        s.displayName || '',
+        s.username || '',
+        s.dob || '',
+        s.parentPhone || s.parentEmail || '',
+        attendanceMap[s.uid] ? 'Present' : 'Absent'
+      ]);
+    });
+    const csv = rows.map(r => r.map(escapeCSV).join(',')).join('\n');
+    downloadText(csv, `class_${activeClass || 'na'}_${todayKey}.csv`, 'text/csv');
+  });
+
+  $('#btnAddNote')?.addEventListener('click', ()=>{
+    openNoteModal();
+  });
+}
+
+function escapeCSV(v){
+  v = String(v ?? '');
+  return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v;
+}
+function downloadText(text, filename, mime){
+  const blob = new Blob([text], { type: mime || 'text/plain' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// ===============================
+// Modal (Add Note) & Drawer (Student)
+// ===============================
+function wireModalAndDrawer(){
+  // Modal
+  $('#modalNoteClose')?.addEventListener('click', closeNoteModal);
+  $('#btnCancelNote')?.addEventListener('click', closeNoteModal);
+  $('#btnSaveNote')?.addEventListener('click', saveNote);
+
+  // Drawer
+  $('#drawerClose')?.addEventListener('click', ()=> setHidden($('#studentDrawer'), true));
+}
+
+function openNoteModal(){
+  setHidden($('#modalNote'), false);
+  $('#noteText')?.focus();
+}
+function closeNoteModal(){
+  setHidden($('#modalNote'), true);
+}
+
+async function saveNote(){
+  const el = $('#noteText');
+  const text = (el?.value || '').trim();
+  if (!activeClass) { toast('Select a class first'); return; }
+  if (!text) { toast('Type a note'); return; }
+  try{
+    await addDoc(collection(db, 'classes', activeClass, 'notes'), {
+      text, createdBy: teacherUid, ts: serverTimestamp(), date: todayKey
+    });
+    el.value = '';
+    closeNoteModal();
+    toast('Note added');
+  }catch(e){
+    console.error('saveNote:', e);
+    toast('Failed to add note');
+  }
+}
+
+async function openStudentDrawer(student){
+  setText($('#drawerName'), student.displayName || 'Student');
+  setText($('#drawerClass'), `Class ${activeClass || '-'}`);
+  const av = $('#drawerAvatar');
+  if (av) av.textContent = (student.displayName || 'S').slice(0,1).toUpperCase();
+
+  // Load recent progress (optional; non-blocking)
+  const tbody = $('#drawerProgress');
+  if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="muted">Loading…</td></tr>';
+  try{
+    const qref = query(
+      collection(db, 'students', student.uid, 'progress'),
+      orderBy('updatedAt','desc'),
+      limit(5)
+    );
+    const qs = await getDocs(qref);
+    const rows = qs.docs.map(d=>d.data());
+    if (!rows.length) {
+      tbody.innerHTML = '<tr><td colspan="4" class="muted">No entries</td></tr>';
+    } else {
+      tbody.innerHTML = rows.map(r=>`
+        <tr>
+          <td>${escapeHtml(r.area || '')}</td>
+          <td>${escapeHtml(r.topic || '')}</td>
+          <td>${escapeHtml(r.mastery || '')}</td>
+          <td>${escapeHtml(r.updatedAt?.toDate?.().toLocaleString?.() || '')}</td>
+        </tr>
+      `).join('');
+    }
+  }catch(e){
+    console.warn('drawer progress:', e);
+    if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="muted">No entries</td></tr>';
+  }
+
+  setHidden($('#studentDrawer'), false);
+}
+
+// ===============================
+// Quick Actions (pane-quick)
+// ===============================
+function wireQuickActions(){
+  $('#btnMarkAllPresent')?.addEventListener('click', async ()=>{
+    if (!activeClass || !roster.length) return;
+    try{
+      await Promise.all(roster.map(s=> markAttendance(s.uid, true)));
+      roster.forEach(s=> attendanceMap[s.uid] = true);
+      renderRoster(); renderSummary();
+      toast('All marked present');
+    }catch(e){
+      toast('Failed to mark all');
+    }
+  });
+
+  $('#btnClearAttendance')?.addEventListener('click', async ()=>{
+    if (!activeClass || !roster.length) return;
+    try{
+      await Promise.all(roster.map(s=> markAttendance(s.uid, false)));
+      roster.forEach(s=> attendanceMap[s.uid] = false);
+      renderRoster(); renderSummary();
+      toast('Attendance cleared');
+    }catch(e){
+      toast('Failed to clear');
+    }
+  });
+
+  // Half-day button exists visually; data model doesn’t store half-day yet.
+  $('#btnMarkAllHalf')?.addEventListener('click', ()=>{
+    toast('Half-day not configured (model supports present/absent).');
+  });
+}
+
+// ===============================
+// Search hotkey: `/` focuses the search box
+// ===============================
+function wireSearchHotkey(){
+  window.addEventListener('keydown', (e)=>{
+    const target = e.target;
+    const typingEl = target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable);
+    if (typingEl) return;
+    if (e.key === '/') {
+      e.preventDefault();
+      $('#searchInput')?.focus();
+    }
+  });
+}
+
+// ===============================
+// Curriculum Kanban (placeholder hydrate)
+// Loads topics from /classes/{classId}/curriculum topics (if present).
+// Expects docs: { title, stage: 'not_started'|'in_progress'|'completed' }
+// ===============================
+async function hydrateKanban(){
+  const lists = {
+    not_started: $('#list-not'),
+    in_progress: $('#list-prog'),
+    completed:   $('#list-done'),
+  };
+  Object.values(lists).forEach(l=>{ if (l) l.innerHTML = '<div class="muted">Loading…</div>'; });
+
+  if (!activeClass) return;
+  try{
+    const qs = await getDocs(collection(db, 'classes', activeClass, 'curriculum'));
+    const items = qs.docs.map(d=>({ id:d.id, ...d.data() }));
+    Object.values(lists).forEach(l=> l && (l.innerHTML = ''));
+    const counts = { not_started:0, in_progress:0, completed:0 };
+
+    items.forEach(it=>{
+      const stage = (it.stage || 'not_started');
+      const host = lists[stage] || lists.not_started;
+      const div = document.createElement('div');
+      div.className = 'k-card';
+      div.innerHTML = `
+        <div style="font-weight:800">${escapeHtml(it.title || 'Topic')}</div>
+        <div class="k-meta">
+          <span class="badge info dot">${escapeHtml(it.area || 'Phonics')}</span>
+          <span class="badge">${escapeHtml(it.subskill || '')}</span>
+        </div>
+      `;
+      host?.appendChild(div);
+      counts[stage] = (counts[stage]||0) + 1;
+    });
+
+    setText($('#count-not'),  counts.not_started || 0);
+    setText($('#count-prog'), counts.in_progress || 0);
+    setText($('#count-done'), counts.completed   || 0);
+  }catch(e){
+    console.warn('hydrateKanban:', e);
+    Object.values(lists).forEach(l=> l && (l.innerHTML = '<div class="muted">No data</div>'));
+  }
+}
+
+// ===============================
+// Progress pane table hydrate (recent progress across class)
+// ===============================
+async function hydrateProgressTable(){
+  const body = $('#progressTbody');
+  if (!body) return;
+  body.innerHTML = '<tr><td colspan="5" class="muted">Loading…</td></tr>';
+  if (!activeClass || !roster.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No updates yet.</td></tr>'; return; }
+
+  try{
+    // Collect last entry per student (cheap version)
+    const rows = [];
+    const sample = roster.slice(0, 25);
+    for (const s of sample){
+      try{
+        const qref = query(
+          collection(db, 'students', s.uid, 'progress'),
+          orderBy('updatedAt','desc'),
+          limit(1)
+        );
+        const qs = await getDocs(qref);
+        qs.forEach(d=>{
+          const r = d.data();
+          rows.push({
+            student: s.displayName || 'Student',
+            area: r.area || '',
+            topic: r.topic || '',
+            mastery: r.mastery || '',
+            when: r.updatedAt?.toDate?.().toLocaleString?.() || ''
+          });
+        });
+      }catch{}
+    }
+
+    if (!rows.length){
+      body.innerHTML = '<tr><td colspan="5" class="muted">No updates yet.</td></tr>';
+      return;
+    }
+
+    body.innerHTML = rows.map(r=>`
+      <tr>
+        <td>${escapeHtml(r.student)}</td>
+        <td>${escapeHtml(r.area)}</td>
+        <td>${escapeHtml(r.topic)}</td>
+        <td>${escapeHtml(r.mastery)}</td>
+        <td>${escapeHtml(r.when)}</td>
+      </tr>
+    `).join('');
+  }catch(e){
+    console.warn('hydrateProgressTable:', e);
+    body.innerHTML = '<tr><td colspan="5" class="muted">No updates yet.</td></tr>';
+  }
 }
