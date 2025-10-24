@@ -25,35 +25,24 @@
     </div>
   </header>
 
-  <!-- Optional gradient subheader with quick context -->
+  <!-- Subheader -->
   <div class="subbar" role="note" aria-live="polite">
     <div class="title">Welcome back, <span id="welcomeName">Teacher</span> 👋</div>
     <div class="hint" id="todayLabel">Loading today…</div>
   </div>
 
   <main class="wrap" role="main">
-    <!-- Dashboard Greeting / KPIs -->
+    <!-- Dashboard / KPIs -->
     <section class="card" aria-live="polite">
       <h1>Teacher Dashboard</h1>
       <p class="muted" id="welcome">Loading…</p>
 
-      <!-- Key progress overview -->
       <ul class="stats" id="kpiStats" aria-label="Key stats">
-        <li>
-          <span class="label">Present</span>
-          <span id="statPresent">0</span>
-        </li>
-        <li>
-          <span class="label">Absent</span>
-          <span id="statAbsent">0</span>
-        </li>
-        <li>
-          <span class="label">Total</span>
-          <span id="statTotal">0</span>
-        </li>
+        <li><span class="label">Present</span><span id="statPresent">0</span></li>
+        <li><span class="label">Absent</span><span id="statAbsent">0</span></li>
+        <li><span class="label">Total</span><span id="statTotal">0</span></li>
       </ul>
 
-      <!-- Overall completion bar (computed from curriculum/progress writes) -->
       <div style="margin-top:12px">
         <div class="label muted" style="font-size:13px; margin-bottom:6px;">Overall Progress</div>
         <div class="progress" aria-label="Overall progress">
@@ -89,15 +78,16 @@
       </div>
     </section>
 
-    <!-- Workspace Switcher (Tabs) -->
+    <!-- Tabs -->
     <nav class="tabs" role="tablist" aria-label="Workspace">
-      <button class="tab" role="tab" aria-selected="true" id="tab-attendance" aria-controls="pane-attendance">Attendance</button>
+      <button class="tab" role="tab" aria-selected="true"  id="tab-attendance" aria-controls="pane-attendance">Attendance</button>
       <button class="tab" role="tab" aria-selected="false" id="tab-curriculum" aria-controls="pane-curriculum">Curriculum</button>
-      <button class="tab" role="tab" aria-selected="false" id="tab-progress" aria-controls="pane-progress">Topic Progress</button>
-      <button class="tab" role="tab" aria-selected="false" id="tab-quick" aria-controls="pane-quick">Quick Actions</button>
+      <button class="tab" role="tab" aria-selected="false" id="tab-progress"   aria-controls="pane-progress">Topic Progress</button>
+      <button class="tab" role="tab" aria-selected="false" id="tab-quick"      aria-controls="pane-quick">Quick Actions</button>
+      <button class="tab" role="tab" aria-selected="false" id="tab-student"    aria-controls="pane-student">Student View</button>
     </nav>
 
-    <!-- Toolbar (search / filters) shared by panes -->
+    <!-- Global toolbar -->
     <div class="toolbar" role="region" aria-label="Filters and search">
       <div class="search" role="search">
         <label for="searchInput" class="sr-only">Search students</label>
@@ -115,7 +105,7 @@
       </div>
     </div>
 
-    <!-- Pane: Attendance (default active) -->
+    <!-- Pane: Attendance -->
     <section id="pane-attendance" role="tabpanel" aria-labelledby="tab-attendance">
       <div class="card">
         <div class="card-head">
@@ -124,6 +114,9 @@
             <span class="kbd tooltip" data-tip="Tip: Press / to focus search">/</span>
           </div>
         </div>
+
+        <!-- Session selector for ATTENDANCE -->
+        <div class="chips" id="sessionChips" role="tablist" aria-label="Session selector (Attendance)"></div>
 
         <div class="table-wrap">
           <table class="table" aria-describedby="activeClass">
@@ -144,7 +137,7 @@
       </div>
     </section>
 
-    <!-- Pane: Curriculum (kanban for topic status) -->
+    <!-- Pane: Curriculum (kanban) -->
     <section id="pane-curriculum" role="tabpanel" aria-labelledby="tab-curriculum" hidden>
       <div class="card">
         <div class="card-head">
@@ -168,7 +161,7 @@
       </div>
     </section>
 
-    <!-- Pane: Topic Progress (charts + table) -->
+    <!-- Pane: Topic Progress -->
     <section id="pane-progress" role="tabpanel" aria-labelledby="tab-progress" hidden>
       <div class="grid-2">
         <div class="chart-card">
@@ -208,7 +201,6 @@
           <h2>Quick Actions</h2>
           <div class="btn-group">
             <button class="btn" id="btnMarkAllPresent">Mark all Present</button>
-            <button class="btn warning" id="btnMarkAllHalf">Mark all Half-day</button>
             <button class="btn danger" id="btnClearAttendance">Clear Attendance</button>
           </div>
         </div>
@@ -221,6 +213,92 @@
           <div class="title">No quick tasks configured</div>
           <div class="hint">Create presets in Admin → Teacher presets to see them here.</div>
         </div>
+      </div>
+    </section>
+
+    <!-- Pane: Student View (independent session chips) -->
+    <section id="pane-student" role="tabpanel" aria-labelledby="tab-student" hidden>
+      <div class="card">
+        <div class="card-head">
+          <h2>Student Workspace</h2>
+          <div class="btn-group" style="gap:12px; align-items:center;">
+            <label class="sr-only" for="datePicker">Date</label>
+            <input id="datePicker" class="input inline" type="date" aria-label="Date"/>
+            <!-- Session selector for STUDENT VIEW (independent) -->
+            <div class="chips" id="sessionChipsStu" role="tablist" aria-label="Session selector (Student View)"></div>
+          </div>
+        </div>
+
+        <!-- Student picker -->
+        <div class="toolbar" style="margin-bottom:12px">
+          <div class="search">
+            <label class="sr-only" for="studentSelect">Select student</label>
+            <select id="studentSelect" class="input select" style="min-width:260px">
+              <option value="">Select a student…</option>
+            </select>
+          </div>
+          <span class="spacer"></span>
+          <button class="btn primary" id="btnSaveStudentAll">Save All</button>
+        </div>
+
+        <div class="grid-2">
+          <!-- Attendance + Topic for this student -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Attendance & Topic</h2>
+            </div>
+
+            <div class="btn-group" style="margin-bottom:10px">
+              <button class="btn" id="btnStuPresent">Present</button>
+              <button class="btn ghost" id="btnStuAbsent">Absent</button>
+            </div>
+
+            <label class="sr-only" for="topicInputStu">Topic</label>
+            <input id="topicInputStu" class="input" placeholder="Type or pick topic…"/>
+            <div class="chips" id="topicChipsStu" style="margin-top:8px"></div>
+
+            <label style="display:flex; gap:8px; align-items:center; margin-top:8px;">
+              <input type="checkbox" id="chkContinueStu"/> Continue from previous session
+            </label>
+
+            <div class="muted" style="margin-top:8px">Mastery change for this student</div>
+            <input id="masteryDeltaStu" type="range" min="0" max="25" value="10" style="width:100%"/>
+            <div class="chips" style="margin-top:8px">
+              <button class="chip" data-delta-stu="5">+5%</button>
+              <button class="chip" data-delta-stu="10">+10%</button>
+              <button class="chip" data-delta-stu="20">+20%</button>
+            </div>
+
+            <div class="btn-group" style="margin-top:12px">
+              <button class="btn primary" id="btnSaveStuTopic">Save Topic + Mastery</button>
+            </div>
+          </div>
+
+          <!-- Progress summary -->
+          <div class="card">
+            <div class="card-head">
+              <h2>Learning Progress</h2>
+              <button class="btn ghost" id="btnRefreshStudent">Refresh</button>
+            </div>
+            <ul class="stats" style="margin-bottom:12px">
+              <li><span class="label">Phonics</span><span id="pPct">0%</span></li>
+              <li><span class="label">Grammar</span><span id="gPct">0%</span></li>
+              <li><span class="label">Speaking</span><span id="sPct">0%</span></li>
+            </ul>
+
+            <div class="table-wrap">
+              <table class="table compact">
+                <thead>
+                  <tr><th>Area</th><th>Topic</th><th>Mastery</th><th>Updated</th></tr>
+                </thead>
+                <tbody id="studentHistory">
+                  <tr><td colspan="4" class="muted">Pick a student…</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
       </div>
     </section>
 
@@ -244,7 +322,7 @@
     </div>
   </div>
 
-  <!-- Drawer: Student Detail (opens from right) -->
+  <!-- Drawer: Student Detail -->
   <aside class="drawer" id="studentDrawer" aria-label="Student details" hidden>
     <div style="padding:14px 14px 4px; display:flex; align-items:center; justify-content:space-between;">
       <h2 style="margin:0">Student</h2>
@@ -277,14 +355,14 @@
     </div>
   </aside>
 
-  <!-- Shared init (exactly once) -->
+  <!-- Shared init -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/shared/guard.js"></script>
 
-  <!-- Page logic (include ONCE, absolute path) -->
+  <!-- Page logic -->
   <script type="module" src="/roles/teacher/teacher.js"></script>
 
-  <!-- Optional: Chart.js (only if you plan to render charts here). Keep commented if unused. -->
-  <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" integrity="sha384-+" crossorigin="anonymous"></script> -->
+  <!-- Optional: Chart.js -->
+  <!-- <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js" crossorigin="anonymous"></script> -->
 </body>
 </html>
