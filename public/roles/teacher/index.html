@@ -6,11 +6,10 @@
   <title>Tiny Steps — Teacher</title>
   <meta name="robots" content="noindex,nofollow"/>
 
-  <!-- Shared + page styles -->
- <link rel="stylesheet" href="/roles/teacher/teacher.css"/>
-<script type="module" src="/roles/teacher/teacher.js"></script>
+  <!-- Styles -->
+  <link rel="stylesheet" href="/roles/teacher/teacher.css"/>
 
-  <!-- Basic theming -->
+  <!-- Theme -->
   <meta name="theme-color" content="#111"/>
 </head>
 <body>
@@ -26,13 +25,11 @@
   </header>
 
   <main class="wrap" role="main">
-    <!-- Welcome / role check -->
     <section class="card" aria-live="polite">
       <h1>Teacher Dashboard</h1>
       <p class="muted" id="welcome">Loading…</p>
     </section>
 
-    <!-- Classes & quick stats -->
     <section class="grid-2">
       <div class="card">
         <div class="card-head">
@@ -57,7 +54,6 @@
       </div>
     </section>
 
-    <!-- Roster & attendance -->
     <section class="card">
       <div class="card-head">
         <h2>Roster <span id="activeClass" class="muted"></span></h2>
@@ -85,15 +81,14 @@
       </div>
     </section>
 
-    <!-- Toast -->
     <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
 
-  <!-- Shared firebase/app init and role guard (keep order) -->
+  <!-- Shared init (exactly once) -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/shared/guard.js"></script>
 
-  <!-- Page logic -->
-  <script type="module" src="./teacher.js"></script>
+  <!-- Page logic (include ONCE, absolute path) -->
+  <script type="module" src="/roles/teacher/teacher.js"></script>
 </body>
 </html>
