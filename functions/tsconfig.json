@@ -1,15 +1,15 @@
 {
   "compilerOptions": {
-    "module": "es2022",
-    "target": "es2022",
-    "moduleResolution": "node",
+    "target": "ES2020",
+    "module": "ES2020",
+    "moduleResolution": "NodeNext",
     "outDir": "lib",
     "rootDir": "src",
     "strict": true,
     "esModuleInterop": true,
+    "forceConsistentCasingInFileNames": true,
     "resolveJsonModule": true,
-    "sourceMap": true
+    "skipLibCheck": true
   },
-  "compileOnSave": true,
   "include": ["src/**/*.ts"]
 }
