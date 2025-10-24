@@ -1,4 +1,4 @@
-// Tiny Steps — Teacher Front-End (v2, UI-wired)
+// Tiny Steps — Teacher Front-End (v3, Sessions + Student View, complete)
 // Path: public/roles/teacher/teacher.js
 
 import {
@@ -11,7 +11,7 @@ import {
   initializeAppCheck, ReCaptchaV3Provider
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
 import {
-  getFirestore, doc, getDoc, collection, getDocs, query, where,
+  getFirestore, doc, getDoc, collection, getDocs, query,
   setDoc, serverTimestamp, addDoc, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
@@ -57,29 +57,42 @@ const setHidden = (el, hide=true) => {
   el.hidden = hide;
   el.classList.toggle('show', !hide);
 };
+const localDateKey = (d = new Date())=>{
+  const tz = d.getTimezoneOffset();
+  const local = new Date(d.getTime() - tz*60000);
+  return local.toISOString().slice(0,10); // YYYY-MM-DD in local time
+};
 
-// ---- UI elements
+// ---- UI: sign out + labels
 $('#signOutBtn')?.addEventListener('click', async ()=>{
   await signOut(auth);
   window.location.href = '/admin/login.html';
 });
-
-// Set today labels (subbar + card clone)
 const todayStr = new Date().toLocaleDateString();
 setText($('#todayLabel'), todayStr);
 setText($('#todayLabelClone'), todayStr);
 
 // ---- State
 let teacherUid = null;
-let classes = [];        // class IDs assigned to teacher
+let classes = [];                 // class IDs assigned to teacher
 let activeClass = null;
-let roster = [];         // students for active class
-let attendanceMap = {};  // { studentUid: true/false } for today
+
+// Class roster + attendance (Attendance pane)
+let roster = [];                  // students for active class
+let attendanceMap = {};           // { studentUid: true/false } for selected date (Attendance pane uses todayKey)
 let searchTerm = "";
-let sessions = [];             // [{ id:'S1', title:'Session 1', order:10 }, ...]
-let activeSession = null;      // e.g., 'S1'
-// ---- Utility: today key "YYYY-MM-DD"
-const todayKey = new Date().toISOString().slice(0,10);
+
+// Sessions (shared list), with independent active session per pane
+let sessions = [];                // [{ id:'S1', title:'Session 1', order:10 }, ...]
+let activeSession = null;         // Attendance pane session
+let activeSessionStu = null;      // Student View session
+
+// Dates
+let todayKey = localDateKey();        // Attendance pane uses "today"
+let selectedDateKey = localDateKey(); // Student View uses a selectable date
+
+// Student View
+let currentStudentUid = null;
 
 // ===============================
 // Guard: teacher or admin
@@ -104,6 +117,7 @@ onAuthStateChanged(auth, async (user) => {
     wireModalAndDrawer();
     wireQuickActions();
     wireSearchHotkey();
+    wireStudentView();
 
     await loadTeacherClasses();
   } catch (e) {
@@ -137,7 +151,7 @@ async function loadTeacherClasses(){
 }
 
 function renderClassChips(ids){
-  // Support previous sidebar list if present
+  // Legacy list (if present)
   const list = $('#classesList');
   if (list) {
     list.innerHTML = '';
@@ -156,7 +170,7 @@ function renderClassChips(ids){
     }
   }
 
-  // New chip container
+  // Chips
   const chips = $('#classChips');
   if (chips) {
     chips.innerHTML = '';
@@ -172,30 +186,44 @@ function renderClassChips(ids){
   }
 }
 
+// ===============================
+// Class select -> load sessions -> set defaults per pane
+// ===============================
 async function selectClass(classId){
   activeClass = classId;
-  setText($('#activeClass'), `(${classId})`);
   highlightActiveClassChip(classId);
 
-  // Load sessions for the class, then pick first/default.
+  // Reset sessions when switching class
+  activeSession = null;
+  activeSessionStu = null;
+
   await loadSessions();
-  if (!activeSession) {
-    // fallback default if no sessions configured in Firestore
-    sessions = sessions.length ? sessions : [{ id:'S1', title:'Session 1' }];
-    activeSession = sessions[0]?.id || 'S1';
-    setText($('#activeClass'), `(${classId}${activeSession ? ' • ' + activeSession : ''})`);
+  if (!sessions.length) sessions = [{ id:'S1', title:'Session 1', order:0 }];
 
-  }
-  renderSessionChips(sessions);
+  // Default session per pane
+  activeSession = sessions[0].id;
+  activeSessionStu = sessions[0].id;
 
-  await refreshRosterAndAttendance();     // now respects activeSession
+  // Titles
+  setText($('#activeClass'), `(${classId} • ${activeSession})`);
+
+  // Render session chips for each pane
+  renderSessionChips(sessions);     // Attendance pane
+  renderSessionChipsStu(sessions);  // Student View pane
+
+  await refreshRosterAndAttendance();     // Attendance pane
   loadOverallProgress().catch(()=>{});
   hydrateKanban().catch(()=>{});
   hydrateProgressTable().catch(()=>{});
+
+  // Student view helpers
+  loadTopicChips().catch(()=>{});
+  populateStudentPicker(roster); // will be filled after roster load completes
 }
 
 async function loadSessions(){
   sessions = [];
+  if (!activeClass) return;
   try{
     const qs = await getDocs(collection(db, 'classes', activeClass, 'sessions'));
     sessions = qs.docs.map(d => ({ id: d.id, ...d.data() }))
@@ -205,9 +233,12 @@ async function loadSessions(){
   }
 }
 
+// ===============================
+// Session chips — Attendance pane
+// ===============================
 function renderSessionChips(items){
-  const host = $('#sessionChips');        // OPTIONAL: add this div in HTML if you want visible chips
-  if (!host) return;                      // silently skip if not present
+  const host = $('#sessionChips');
+  if (!host) return;
   host.innerHTML = '';
   items.forEach(it=>{
     const b = document.createElement('button');
@@ -222,13 +253,36 @@ function renderSessionChips(items){
         c.setAttribute('aria-selected', c === b ? 'true' : 'false');
       });
       setText($('#activeClass'), `(${activeClass}${activeSession ? ' • ' + activeSession : ''})`);
-
       await refreshRosterAndAttendance();
     };
     host.appendChild(b);
   });
 }
 
+// ===============================
+// Session chips — Student View (independent)
+// ===============================
+function renderSessionChipsStu(items){
+  const host = $('#sessionChipsStu');
+  if (!host) return;
+  host.innerHTML = '';
+  items.forEach(it=>{
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = it.title || it.id;
+    b.setAttribute('role','tab');
+    if (it.id === activeSessionStu) b.classList.add('active');
+    b.onclick = async ()=>{
+      activeSessionStu = it.id;
+      $$('#sessionChipsStu .chip').forEach(c=>{
+        c.classList.toggle('active', c === b);
+        c.setAttribute('aria-selected', c === b ? 'true' : 'false');
+      });
+      if (currentStudentUid) await loadStudentWorkspace(currentStudentUid);
+    };
+    host.appendChild(b);
+  });
+}
 
 function highlightActiveClassChip(classId){
   $$('#classChips .chip').forEach(c=>{
@@ -240,7 +294,7 @@ function highlightActiveClassChip(classId){
 $('#refreshBtn')?.addEventListener('click', refreshRosterAndAttendance);
 
 // ===============================
-// Load roster + today’s attendance
+// Attendance pane — roster + attendance (uses todayKey + activeSession)
 // ===============================
 async function refreshRosterAndAttendance(){
   await Promise.all([loadRoster(), loadAttendance()]);
@@ -262,6 +316,9 @@ async function loadRoster(){
     toast('Failed to load roster');
     roster = [];
   }
+
+  // Keep Student View picker fresh
+  populateStudentPicker(roster);
 }
 
 async function loadAttendance(){
@@ -283,10 +340,8 @@ async function loadAttendance(){
   }
 }
 
-
-
 // ===============================
-// Render roster + actions
+// Render roster + actions (Attendance pane)
 // ===============================
 $('#searchInput')?.addEventListener('input', (e)=>{
   searchTerm = String(e.currentTarget.value || '').trim().toLowerCase();
@@ -314,7 +369,6 @@ function renderRoster(){
     const present = !!attendanceMap[s.uid];
     const tr = document.createElement('tr');
 
-    // Row with clickable name to open drawer
     tr.innerHTML = `
       <td><button class="btn ghost" data-open-drawer="${s.uid}" aria-label="Open ${escapeHtml(s.displayName||'Student')}">${escapeHtml(s.displayName || '')}</button></td>
       <td>${escapeHtml(s.username || '')}</td>
@@ -354,13 +408,10 @@ function renderRoster(){
     });
   });
 
-  // Update summary
   renderSummary();
 }
 
-// ===============================
-// Attendance actions
-// ===============================
+// Attendance write for Attendance pane
 async function markAttendance(studentUid, present){
   if (!activeClass || !activeSession) return;
   try{
@@ -384,9 +435,8 @@ async function markAttendance(studentUid, present){
   }
 }
 
-
 // ===============================
-// Summary
+// Summary KPIs (Attendance pane)
 // ===============================
 function renderSummary(){
   const total = roster.length;
@@ -395,40 +445,29 @@ function renderSummary(){
   const absent = Math.max(0, total - present);
   setSummaryCounts(present, absent, total);
 }
-
 function setSummaryCounts(p, a, t){
-  // KPI card
   setText($('#statPresent'), p);
   setText($('#statAbsent'),  a);
   setText($('#statTotal'),   t);
-  // "Today's Summary" card (secondary IDs)
   setText($('#tPresent'), p);
   setText($('#tAbsent'),  a);
   setText($('#tTotal'),   t);
 }
 
 // ===============================
-// Overall Progress Bar (avg mastery%)
-// Reads /students/{id}/summary (phonics/grammar/speaking mastery %) and averages.
-// Non-blocking; if not found, stays at 0.
+// Overall Progress Bar (avg of student summaries sample)
 // ===============================
 async function loadOverallProgress(){
   if (!activeClass) { updateProgressBar(0); return; }
   try{
-    // Reuse roster (already loaded)
     if (!roster.length) { updateProgressBar(0); return; }
-
-    // Limit reads defensively to avoid quota spikes (e.g., first 25 students)
     const sample = roster.slice(0, 25);
     let sum = 0, count = 0;
-
-    // For each student, try /students/{uid}/summary
     await Promise.all(sample.map(async s=>{
       try{
         const snap = await getDoc(doc(db, 'students', s.uid, 'summary', 'latest'));
         if (snap.exists()){
           const d = snap.data();
-          // expect e.g., { phonicsPct: n, grammarPct: n, speakingPct: n }
           const vals = ['phonicsPct','grammarPct','speakingPct']
             .map(k => Number(d?.[k] ?? 0))
             .filter(n => Number.isFinite(n));
@@ -439,7 +478,6 @@ async function loadOverallProgress(){
         }
       }catch{}
     }));
-
     const pct = count ? Math.round(sum / count) : 0;
     updateProgressBar(pct);
   }catch(e){
@@ -447,7 +485,6 @@ async function loadOverallProgress(){
     updateProgressBar(0);
   }
 }
-
 function updateProgressBar(pct){
   const bar = $('#overallProgressBar');
   if (!bar) return;
@@ -466,6 +503,7 @@ function wireTabs(){
     'tab-curriculum': $('#pane-curriculum'),
     'tab-progress':   $('#pane-progress'),
     'tab-quick':      $('#pane-quick'),
+    'tab-student':    $('#pane-student'),
   };
 
   function activate(id){
@@ -492,29 +530,26 @@ function wireTabs(){
 function wireToolbar(){
   $('#btnExport')?.addEventListener('click', ()=>{
     if (!roster.length) return toast('No data to export');
-   const rows = [
-  ['Session','Date','Name','Username','DOB','Parent','Attendance']
-];
-roster.forEach(s=>{
-  rows.push([
-    activeSession || '',
-    todayKey,
-    s.displayName || '',
-    s.username || '',
-    s.dob || '',
-    s.parentPhone || s.parentEmail || '',
-    attendanceMap[s.uid] ? 'Present' : 'Absent'
-  ]);
-});
+    const rows = [
+      ['Session','Date','Name','Username','DOB','Parent','Attendance']
+    ];
+    roster.forEach(s=>{
+      rows.push([
+        activeSession || '',
+        todayKey,
+        s.displayName || '',
+        s.username || '',
+        s.dob || '',
+        s.parentPhone || s.parentEmail || '',
+        attendanceMap[s.uid] ? 'Present' : 'Absent'
+      ]);
+    });
     const csv = rows.map(r => r.map(escapeCSV).join(',')).join('\n');
-    downloadText(csv, `class_${activeClass || 'na'}_${todayKey}.csv`, 'text/csv');
+    downloadText(csv, `class_${activeClass || 'na'}_${activeSession || 'S1'}_${todayKey}.csv`, 'text/csv');
   });
 
-  $('#btnAddNote')?.addEventListener('click', ()=>{
-    openNoteModal();
-  });
+  $('#btnAddNote')?.addEventListener('click', openNoteModal);
 }
-
 function escapeCSV(v){
   v = String(v ?? '');
   return /[",\n]/.test(v) ? `"${v.replace(/"/g,'""')}"` : v;
@@ -542,7 +577,6 @@ function wireModalAndDrawer(){
   // Drawer
   $('#drawerClose')?.addEventListener('click', ()=> setHidden($('#studentDrawer'), true));
 }
-
 function openNoteModal(){
   setHidden($('#modalNote'), false);
   $('#noteText')?.focus();
@@ -550,7 +584,6 @@ function openNoteModal(){
 function closeNoteModal(){
   setHidden($('#modalNote'), true);
 }
-
 async function saveNote(){
   const el = $('#noteText');
   const text = (el?.value || '').trim();
@@ -568,14 +601,12 @@ async function saveNote(){
     toast('Failed to add note');
   }
 }
-
 async function openStudentDrawer(student){
   setText($('#drawerName'), student.displayName || 'Student');
   setText($('#drawerClass'), `Class ${activeClass || '-'}`);
   const av = $('#drawerAvatar');
   if (av) av.textContent = (student.displayName || 'S').slice(0,1).toUpperCase();
 
-  // Load recent progress (optional; non-blocking)
   const tbody = $('#drawerProgress');
   if (tbody) tbody.innerHTML = '<tr><td colspan="4" class="muted">Loading…</td></tr>';
   try{
@@ -593,7 +624,7 @@ async function openStudentDrawer(student){
         <tr>
           <td>${escapeHtml(r.area || '')}</td>
           <td>${escapeHtml(r.topic || '')}</td>
-          <td>${escapeHtml(r.mastery || '')}</td>
+          <td>${escapeHtml(String(r.mastery || ''))}</td>
           <td>${escapeHtml(r.updatedAt?.toDate?.().toLocaleString?.() || '')}</td>
         </tr>
       `).join('');
@@ -633,11 +664,6 @@ function wireQuickActions(){
       toast('Failed to clear');
     }
   });
-
-  // Half-day button exists visually; data model doesn’t store half-day yet.
-  $('#btnMarkAllHalf')?.addEventListener('click', ()=>{
-    toast('Half-day not configured (model supports present/absent).');
-  });
 }
 
 // ===============================
@@ -656,9 +682,7 @@ function wireSearchHotkey(){
 }
 
 // ===============================
-// Curriculum Kanban (placeholder hydrate)
-// Loads topics from /classes/{classId}/curriculum topics (if present).
-// Expects docs: { title, stage: 'not_started'|'in_progress'|'completed' }
+// Curriculum Kanban hydrate (optional data)
 // ===============================
 async function hydrateKanban(){
   const lists = {
@@ -701,7 +725,7 @@ async function hydrateKanban(){
 }
 
 // ===============================
-// Progress pane table hydrate (recent progress across class)
+// Progress pane table (recent updates across class)
 // ===============================
 async function hydrateProgressTable(){
   const body = $('#progressTbody');
@@ -710,7 +734,6 @@ async function hydrateProgressTable(){
   if (!activeClass || !roster.length) { body.innerHTML = '<tr><td colspan="5" class="muted">No updates yet.</td></tr>'; return; }
 
   try{
-    // Collect last entry per student (cheap version)
     const rows = [];
     const sample = roster.slice(0, 25);
     for (const s of sample){
@@ -744,7 +767,7 @@ async function hydrateProgressTable(){
         <td>${escapeHtml(r.student)}</td>
         <td>${escapeHtml(r.area)}</td>
         <td>${escapeHtml(r.topic)}</td>
-        <td>${escapeHtml(r.mastery)}</td>
+        <td>${escapeHtml(String(r.mastery))}</td>
         <td>${escapeHtml(r.when)}</td>
       </tr>
     `).join('');
@@ -752,4 +775,258 @@ async function hydrateProgressTable(){
     console.warn('hydrateProgressTable:', e);
     body.innerHTML = '<tr><td colspan="5" class="muted">No updates yet.</td></tr>';
   }
+}
+
+// =====================================================
+// =============== Student View (per-student) ==========
+// =====================================================
+function wireStudentView(){
+  // Date picker (local, IST-safe) for Student View
+  const dp = $('#datePicker');
+  if (dp) {
+    dp.value = selectedDateKey;
+    dp.addEventListener('change', async ()=>{
+      selectedDateKey = dp.value || localDateKey();
+      if (currentStudentUid) await loadStudentWorkspace(currentStudentUid);
+      toast(`Date set to ${selectedDateKey}`);
+    });
+  }
+
+  // Quick delta chips
+  $$('[data-delta-stu]').forEach(b=>{
+    b.addEventListener('click', ()=>{
+      const v = b.getAttribute('data-delta-stu');
+      const r = $('#masteryDeltaStu'); if (r) r.value = v;
+    });
+  });
+
+  // Save (topic + mastery) for current student
+  $('#btnSaveStuTopic')?.addEventListener('click', async ()=>{
+    if (!currentStudentUid) return toast('Pick a student');
+    const topicTitle = ($('#topicInputStu')?.value || '').trim();
+    const chosen = $('#topicChipsStu .chip[aria-selected="true"]');
+    const topicId = chosen?.getAttribute('data-topic-id') || null;
+    const area = chosen?.getAttribute('data-area') || null;
+    const continued = $('#chkContinueStu')?.checked;
+    const delta = Number($('#masteryDeltaStu')?.value || 0) || 0;
+
+    await saveInstructionForStudent({ topicId, topicTitle, area, continued });
+    if (delta > 0) await bumpMastery(currentStudentUid, { topicId, topicTitle, area, delta });
+
+    await loadStudentWorkspace(currentStudentUid);
+    toast(`Saved topic${delta>0?` and +${delta}% mastery`:''}`);
+  });
+
+  // "Save All" simply reuses the above
+  $('#btnSaveStudentAll')?.addEventListener('click', ()=> $('#btnSaveStuTopic')?.click());
+
+  // Attendance buttons (for selected date + Student View session)
+  $('#btnStuPresent')?.addEventListener('click', async ()=>{
+    if (!currentStudentUid) return toast('Pick a student');
+    await markAttendanceFor(selectedDateKey, currentStudentUid, true /*present*/, activeSessionStu);
+    $('#btnStuPresent')?.classList.remove('ghost');
+    $('#btnStuAbsent')?.classList.add('ghost');
+  });
+  $('#btnStuAbsent')?.addEventListener('click', async ()=>{
+    if (!currentStudentUid) return toast('Pick a student');
+    await markAttendanceFor(selectedDateKey, currentStudentUid, false /*present*/, activeSessionStu);
+    $('#btnStuAbsent')?.classList.remove('ghost');
+    $('#btnStuPresent')?.classList.add('ghost');
+  });
+
+  // Refresh student panel
+  $('#btnRefreshStudent')?.addEventListener('click', async ()=>{
+    if (currentStudentUid) await loadStudentWorkspace(currentStudentUid);
+  });
+}
+
+// Fill the Student select with roster
+function populateStudentPicker(list){
+  const sel = $('#studentSelect'); if (!sel) return;
+  const prev = sel.value;
+  sel.innerHTML = '<option value="">Select a student…</option>';
+  list.forEach(s=>{
+    const opt = document.createElement('option');
+    opt.value = s.uid;
+    opt.textContent = s.displayName || s.username || s.uid;
+    sel.appendChild(opt);
+  });
+  if (prev && list.some(s=>s.uid === prev)) sel.value = prev;
+
+  sel.onchange = async ()=>{
+    currentStudentUid = sel.value || null;
+    if (currentStudentUid) await loadStudentWorkspace(currentStudentUid);
+    else clearStudentWorkspace();
+  };
+}
+
+function clearStudentWorkspace(){
+  setText($('#pPct'), '0%'); setText($('#gPct'), '0%'); setText($('#sPct'), '0%');
+  const body = $('#studentHistory'); if (body) body.innerHTML = '<tr><td colspan="4" class="muted">Pick a student…</td></tr>';
+}
+
+// Load Student View data for selected student/date/session
+async function loadStudentWorkspace(uid){
+  if (!activeClass || !activeSessionStu) return;
+
+  // Attendance state for selected date + selected Student View session
+  try {
+    const entRef = doc(
+      db, 'classes', activeClass, 'attendance',
+      selectedDateKey, 'sessions', activeSessionStu, 'entries', uid
+    );
+    const snap = await getDoc(entRef);
+    const present = snap.exists() ? !!snap.data().present : false;
+    $('#btnStuPresent')?.classList.toggle('ghost', !present);
+    $('#btnStuAbsent')?.classList.toggle('ghost', present);
+  } catch {}
+
+  // Progress summary (percentages)
+  try{
+    const sumRef = doc(db, 'students', uid, 'summary', 'latest');
+    const sSnap = await getDoc(sumRef);
+    const d = sSnap.exists() ? sSnap.data() : {};
+    setText($('#pPct'), `${Math.round(Number(d.phonicsPct||0))}%`);
+    setText($('#gPct'), `${Math.round(Number(d.grammarPct||0))}%`);
+    setText($('#sPct'), `${Math.round(Number(d.speakingPct||0))}%`);
+  }catch{}
+
+  // History table (recent 10)
+  try{
+    const qref = query(
+      collection(db, 'students', uid, 'progress'),
+      orderBy('updatedAt','desc'),
+      limit(10)
+    );
+    const qs = await getDocs(qref);
+    const rows = qs.docs.map(d=>d.data());
+    const body = $('#studentHistory');
+    if (!rows.length) {
+      body.innerHTML = '<tr><td colspan="4" class="muted">No updates yet.</td></tr>';
+    } else {
+      body.innerHTML = rows.map(r=>`
+        <tr>
+          <td>${escapeHtml(r.area||'')}</td>
+          <td>${escapeHtml(r.topic||'')}</td>
+          <td>${escapeHtml(String(r.mastery??''))}</td>
+          <td>${escapeHtml(r.updatedAt?.toDate?.().toLocaleString?.() || '')}</td>
+        </tr>
+      `).join('');
+    }
+  }catch(e){
+    console.warn('student history:', e);
+  }
+}
+
+// Mark attendance for a single student (Student View) at any date/session
+async function markAttendanceFor(dateKey, studentUid, present, sessionId){
+  if (!activeClass || !sessionId) return;
+  const ref = doc(
+    db, 'classes', activeClass, 'attendance',
+    dateKey, 'sessions', sessionId, 'entries', studentUid
+  );
+  await setDoc(ref, {
+    date: dateKey,
+    sessionId,
+    studentUid,
+    classId: activeClass,
+    present,
+    markedBy: teacherUid,
+    ts: serverTimestamp()
+  }, { merge: true });
+
+  // Keep Attendance pane UI in sync if the date is today and same session
+  if (dateKey === todayKey && sessionId === activeSession) {
+    attendanceMap[studentUid] = !!present;
+    renderRoster(); renderSummary();
+  }
+  toast(present ? 'Marked present' : 'Marked absent');
+}
+
+// Save session instruction (topic metadata) — Student View
+async function saveInstructionForStudent({ topicId, topicTitle, area, continued }){
+  if (!activeClass || !activeSessionStu) return toast('Pick class & session');
+  if (!selectedDateKey) selectedDateKey = localDateKey();
+
+  const instRef = doc(
+    db, 'classes', activeClass, 'instruction',
+    selectedDateKey, 'sessions', activeSessionStu
+  );
+  await setDoc(instRef, {
+    topicId: topicId || null,
+    topicTitle: topicTitle || (topicId ? null : ($('#topicInputStu')?.value || '').trim()),
+    area: area || null,
+    continuedFrom: !!continued,
+    ts: serverTimestamp()
+  }, { merge: true });
+}
+
+// Mastery bump for one student + progress feed
+async function bumpMastery(studentUid, { topicId, topicTitle, area, delta }){
+  const tId = topicId || slugify((topicTitle || 'Topic').toLowerCase());
+  const ref = doc(db, 'students', studentUid, 'topics', tId);
+  const snap = await getDoc(ref);
+  const now = serverTimestamp();
+
+  const cur = snap.exists() ? (Number(snap.data().mastery) || 0) : 0;
+  const next = Math.max(0, Math.min(100, cur + (Number(delta)||0)));
+
+  const base = {
+    classId: activeClass,
+    area: area || snap.data()?.area || null,
+    title: topicTitle || snap.data()?.title || 'Topic',
+    attempts: (snap.data()?.attempts || 0) + 1,
+    mastery: next,
+    lastUpdated: now
+  };
+  const histEntry = {
+    date: selectedDateKey,
+    sessionId: activeSessionStu,
+    deltaPct: Number(delta)||0,
+    notedBy: teacherUid,
+    ts: now
+  };
+
+  await setDoc(ref, {
+    ...base,
+    history: snap.exists() ? [ ...(snap.data().history||[]), histEntry ] : [ histEntry ]
+  }, { merge: true });
+
+  await addDoc(collection(db, 'students', studentUid, 'progress'), {
+    area: base.area,
+    topicId: tId,
+    topic: base.title,
+    mastery: next,
+    updatedAt: now
+  });
+}
+
+function slugify(s){
+  return s.replace(/[^a-z0-9]+/g,'-').replace(/(^-|-$)/g,'');
+}
+
+// ===============================
+// Topic quick-pick chips (Student View) from class curriculum
+// ===============================
+async function loadTopicChips(){
+  const host = $('#topicChipsStu'); if (!host) return;
+  host.innerHTML = '';
+  if (!activeClass) return;
+  try{
+    const qs = await getDocs(collection(db, 'classes', activeClass, 'curriculum'));
+    qs.docs.slice(0, 16).forEach(d=>{
+      const t = d.data();
+      const b = document.createElement('button');
+      b.className = 'chip';
+      b.textContent = t.title || d.id;
+      if (t.area) b.setAttribute('data-area', t.area);
+      b.setAttribute('data-topic-id', d.id);
+      b.addEventListener('click', ()=>{
+        host.querySelectorAll('.chip[aria-selected="true"]').forEach(c=>c.setAttribute('aria-selected','false'));
+        b.setAttribute('aria-selected','true');
+        const ti = $('#topicInputStu'); if (ti) ti.value = b.textContent.trim();
+      });
+      host.appendChild(b);
+    });
+  }catch(e){ console.warn('topic chips:', e); }
 }
