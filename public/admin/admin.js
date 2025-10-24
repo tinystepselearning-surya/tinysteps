@@ -26,11 +26,11 @@ const firebaseConfig = {
 const app  = initializeApp(firebaseConfig);
 const RECAPTCHA_SITE_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc";
 
-initializeAppCheck(app, {
-  provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
-  isTokenAutoRefreshEnabled: true
-});
-
+try {
+  initializeAppCheck(app, {
+    provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+    isTokenAutoRefreshEnabled: true
+  });
   console.log("App Check initialized (reCAPTCHA v3)");
 } catch (e) {
   console.warn("App Check init failed:", e);
