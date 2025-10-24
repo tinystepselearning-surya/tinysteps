@@ -1,53 +1,66 @@
-/* Tiny Steps — Teacher Styles (Pastel Edition)
+/* Tiny Steps — Teacher Styles (Pastel Edition, AA-tuned)
    Path: public/roles/teacher/teacher.css
    Pairs with: /shared/ui.css
 */
 
 /* ================== Root & Palette ================== */
 :root{
-  /* Pastel palette (accessible on light backgrounds) */
-  --bg:           #F7F8FB;          /* page background */
-  --panel:        #FFFFFF;           /* cards */
-  --panel-2:      #FBFCFF;           /* inner surfaces */
-  --text:         #2A2D33;           /* primary text */
-  --muted:        #6B7380;           /* secondary text */
+  /* Base (light) */
+  --bg:           #F6F8FC;          /* page background (subtle blue-gray) */
+  --panel:        #FFFFFF;          /* cards */
+  --panel-2:      #FBFCFF;          /* inner surfaces */
+  --text:         #1F2430;          /* primary text (AA on white) */
+  --muted:        #586073;          /* secondary text (AA on white) */
 
-  --pastel-blue:  #A9C8FF;          /* brand */
+  /* Pastels (brand) */
+  --pastel-blue:  #9FBEFF;
   --pastel-mint:  #BEE7CE;
   --pastel-lav:   #D7C9F7;
   --pastel-peach: #FFD9C7;
   --pastel-sun:   #FEE9AE;
 
-  --border:       #E7EAF2;
-  --ring:         rgba(169,200,255,.55);
+  --border:       #E2E6F0;
+  --ring:         rgba(159,190,255,.55);
 
   --radius:       14px;
-  --shadow-sm:    0 4px 14px rgba(29, 45, 80, .06);
-  --shadow-md:    0 10px 26px rgba(29, 45, 80, .08);
+  --shadow-sm:    0 6px 18px rgba(30, 41, 59, .06);
+  --shadow-md:    0 12px 30px rgba(30, 41, 59, .10);
 
   /* Button defaults */
-  --btn-bg:       #F1F5FF; /* subtle pastel-blue tint */
-  --btn-fg:       #243043;
-  --btn-border:   #D8E3FF;
+  --btn-bg:       #EFF4FF;          /* pastel-blue tint */
+  --btn-fg:       #223049;
+  --btn-border:   #D6E2FF;
+
+  /* Typography scale (kept modest, readable) */
+  --fs-xs: 12px;
+  --fs-sm: 13px;
+  --fs-md: 14px;
+  --fs-lg: 18px;
+  --fs-xl: 24px;
 }
 
 @media (prefers-color-scheme: dark){
-  /* Optional soft-dark for evening use (still pastel) */
   :root{
-    --bg:        #1E2130;
-    --panel:     #24283A;
-    --panel-2:   #202433;
-    --text:      #EDEFF5;
-    --muted:     #A6AEC0;
-    --border:    #2E3246;
-    --ring:      rgba(169,200,255,.35);
+    --bg:        #1C1F2B;
+    --panel:     #232738;
+    --panel-2:   #1F2231;
+    --text:      #ECF1FF;
+    --muted:     #A9B1C3;
+    --border:    #30354A;
+    --ring:      rgba(159,190,255,.35);
 
     --btn-bg:    #2A2F45;
-    --btn-fg:    #E9EEFF;
+    --btn-fg:    #E7EEFF;
     --btn-border:#3B4361;
-    --shadow-sm: 0 6px 18px rgba(0,0,0,.25);
-    --shadow-md: 0 12px 30px rgba(0,0,0,.28);
+
+    --shadow-sm: 0 6px 18px rgba(0,0,0,.28);
+    --shadow-md: 0 12px 30px rgba(0,0,0,.34);
   }
+}
+
+/* High contrast preference */
+@media (prefers-contrast: more){
+  :root{ --border:#D3D9E6; --ring:rgba(159,190,255,.75); }
 }
 
 /* ================== Base & Layout ================== */
@@ -55,13 +68,13 @@ html, body { height: 100%; }
 body{
   background: var(--bg);
   color: var(--text);
-  font: 14px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
+  font: var(--fs-md)/1.55 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, "Noto Sans";
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
 
 .wrap{
-  width: min(1100px, 92vw);
+  width: min(1120px, 92vw);
   margin: 20px auto 72px;
   display: grid;
   gap: 16px;
@@ -72,7 +85,8 @@ body{
   position: sticky; top: 0; z-index: 30;
   display: flex; align-items: center; justify-content: space-between;
   gap: 12px; padding: 12px 20px;
-  background: color-mix(in oklab, #fff 82%, transparent);
+  background: #FFFFFFCC; /* fallback */
+  background: color-mix(in oklab, #fff 86%, transparent);
   backdrop-filter: blur(8px);
   border-bottom: 1px solid var(--border);
 }
@@ -80,8 +94,8 @@ body{
 .brand{ display: flex; align-items: center; gap: 10px; font-weight: 700; letter-spacing: .2px; }
 .logo-circle{
   width: 28px; height: 28px; border-radius: 999px; display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--pastel-blue), #BDD7FF);
-  color: #234; font-weight: 800; font-size: 12px; box-shadow: var(--shadow-sm);
+  background: linear-gradient(135deg, var(--pastel-blue), #BED3FF);
+  color: #213048; font-weight: 800; font-size: 12px; box-shadow: var(--shadow-sm);
 }
 
 /* ================== Cards & Grids ================== */
@@ -98,6 +112,9 @@ body{
   margin-bottom: 12px;
 }
 
+.card h1{ font-size: var(--fs-xl); margin: 0 0 6px; }
+.card h2{ font-size: var(--fs-lg); margin: 0; }
+
 .grid-2{
   display: grid; gap: 16px;
   grid-template-columns: 1fr 1fr;
@@ -105,19 +122,24 @@ body{
 @media (max-width: 900px){ .grid-2{ grid-template-columns: 1fr; } }
 
 /* ================== Chips ================== */
-.chips{ display: flex; flex-wrap: wrap; gap: 10px; }
+.chips{ display: flex; flex-wrap: wrap; gap: 10px; min-height: 36px; }
 .chip, .chips .btn.ghost{
+  background: #F3F6FF; /* fallback */
   background: color-mix(in oklab, var(--pastel-blue) 18%, #FFFFFF);
-  color: #324056;
+  color: #2E3C55;
+  border: 1px solid #DDE6FF; /* fallback */
   border: 1px solid color-mix(in oklab, var(--pastel-blue) 45%, var(--border));
   border-radius: 999px;
   padding: 8px 12px;
   cursor: pointer;
   transition: transform .06s ease, box-shadow .16s ease, background .2s ease, border-color .2s ease;
+  font-weight: 600;
 }
 .chip:hover{ transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 .chip[aria-selected="true"], .chip.active{
+  background: #E8F0FF; /* fallback */
   background: color-mix(in oklab, var(--pastel-blue) 35%, #FFFFFF);
+  border-color: #C7D9FF; /* fallback */
   border-color: color-mix(in oklab, var(--pastel-blue) 65%, var(--border));
 }
 
@@ -134,8 +156,9 @@ body{
   padding: 12px;
   display: flex; align-items: center; justify-content: space-between;
   box-shadow: var(--shadow-sm);
+  font-weight: 700;
 }
-.stats .label{ color: var(--muted); font-size: 12px; }
+.stats .label{ color: var(--muted); font-size: var(--fs-sm); font-weight: 600; }
 
 /* ================== Inputs ================== */
 .input{
@@ -147,7 +170,7 @@ body{
   outline: none;
   transition: border-color .18s ease, box-shadow .18s ease, background .2s ease;
 }
-.input::placeholder{ color: color-mix(in oklab, var(--muted) 70%, #ADB5C7); }
+.input::placeholder{ color: #8C98AD; }
 .input:focus{
   border-color: var(--pastel-blue);
   box-shadow: 0 0 0 4px var(--ring);
@@ -163,6 +186,8 @@ body{
   padding: 9px 14px;
   cursor: pointer;
   transition: transform .06s ease, box-shadow .16s ease, background .2s ease, border-color .2s ease;
+  font-weight: 700;
+  letter-spacing: .2px;
 }
 .btn:hover{ transform: translateY(-1px); box-shadow: var(--shadow-sm); }
 .btn:active{ transform: translateY(0); }
@@ -170,7 +195,8 @@ body{
 
 .btn.ghost{
   background: transparent;
-  color: #3A4860;
+  color: #31415F;
+  border-color: #D9E4FF; /* fallback */
   border-color: color-mix(in oklab, var(--pastel-blue) 40%, var(--border));
 }
 
@@ -178,12 +204,16 @@ body{
 .btn-group .btn{ padding: 7px 12px; }
 
 .btn.success{
+  background: #EAF7F0; /* fallback */
   background: color-mix(in oklab, var(--pastel-mint) 55%, #FFFFFF);
+  border-color: #CFEEDA; /* fallback */
   border-color: color-mix(in oklab, var(--pastel-mint) 65%, var(--border));
-  color: #21523A;
+  color: #195C3C;
 }
 .btn.danger{
+  background: #FFEDEA; /* fallback */
   background: color-mix(in oklab, var(--pastel-peach) 55%, #FFFFFF);
+  border-color: #FFD2C8; /* fallback */
   border-color: color-mix(in oklab, var(--pastel-peach) 65%, var(--border));
   color: #6F2A2A;
 }
@@ -205,26 +235,25 @@ body{
 .table thead th{
   text-align: left;
   padding: 12px;
-  font-weight: 700;
+  font-weight: 800;
   letter-spacing: .2px;
-  color: #445064;
-  background: linear-gradient(180deg, #F8FAFF, #F4F7FF);
+  color: #2B3750; /* deeper header for AA */
+  background: linear-gradient(180deg, #F8FAFF, #F2F6FF);
   position: sticky; top: 0; z-index: 1;
+  font-size: var(--fs-sm);
 }
 .table tbody td{
   padding: 12px;
   border-top: 1px solid var(--border);
   background: #fff;
+  font-size: var(--fs-md);
 }
 .table tbody tr:hover td{
+  background: #F7F4FF; /* fallback */
   background: color-mix(in oklab, var(--pastel-lav) 8%, #FFFFFF);
 }
+.table tbody tr:nth-child(2n) td{ background: #FAFCFF; }
 .attCell{ white-space: nowrap; }
-
-/* Zebra rows for calm rhythm */
-.table tbody tr:nth-child(2n) td{
-  background: #FBFDFF;
-}
 
 /* ================== Toast ================== */
 .toast{
@@ -245,7 +274,7 @@ body{
   transform: translateX(-50%) translateY(0);
 }
 
-/* ================== Utilities ================== */
+/* ================== Utilities & A11y ================== */
 .muted{ color: var(--muted); }
 .sr-only{
   position:absolute !important; width:1px; height:1px; padding:0; margin:-1px;
@@ -265,81 +294,28 @@ body{
 }
 
 /* Selection */
-::selection{ background: color-mix(in oklab, var(--pastel-lav) 40%, #ffffff); color: #2A2D33; }
-/* ===== Pastel & A11y Enhancements (append to end) ===== */
-
-/* 1) color-mix fallbacks (put plain color first) */
-.chip, .chips .btn.ghost{
-  background: #F4F7FF; /* fallback */
-  background: color-mix(in oklab, var(--pastel-blue) 18%, #FFFFFF);
-  border-color: #DDE7FF; /* fallback */
-  border-color: color-mix(in oklab, var(--pastel-blue) 45%, var(--border));
-}
-.chip[aria-selected="true"], .chip.active{
-  background: #E8F0FF; /* fallback */
-  background: color-mix(in oklab, var(--pastel-blue) 35%, #FFFFFF);
-  border-color: #C7D9FF; /* fallback */
-  border-color: color-mix(in oklab, var(--pastel-blue) 65%, var(--border));
-}
-.table tbody tr:hover td{
-  background: #F7F4FF; /* fallback */
-  background: color-mix(in oklab, var(--pastel-lav) 8%, #FFFFFF);
-}
-.btn.ghost{
-  border-color: #D9E4FF; /* fallback */
-  border-color: color-mix(in oklab, var(--pastel-blue) 40%, var(--border));
-}
-.btn.success{
-  background: #EAF7F0; /* fallback */
-  background: color-mix(in oklab, var(--pastel-mint) 55%, #FFFFFF);
-  border-color: #CFEEDA; /* fallback */
-  border-color: color-mix(in oklab, var(--pastel-mint) 65%, var(--border));
-}
-.btn.danger{
-  background: #FFEDEA; /* fallback */
-  background: color-mix(in oklab, var(--pastel-peach) 55%, #FFFFFF);
-  border-color: #FFD2C8; /* fallback */
-  border-color: color-mix(in oklab, var(--pastel-peach) 65%, var(--border));
+::selection{
+  background: #EEE8FF; /* fallback */
+  background: color-mix(in oklab, var(--pastel-lav) 42%, #ffffff);
+  color: #222936;
 }
 
-/* 2) Stronger, still-pastel header contrast */
-.table thead th{
-  color: #3A465A; /* slightly deeper than #445064 */
-}
-
-/* 3) Focus rings for chips & buttons */
-.chip:focus-visible,
-.btn:focus-visible,
-.input:focus-visible{
-  outline: none;
-  box-shadow: 0 0 0 4px var(--ring);
-}
-
-/* 4) Intentful hover states for Present/Absent (gentle pastels) */
+/* Intentful hover states for attendance buttons */
 .btn-group .btn[data-act="present"]:hover{
-  background: #E3F6EC; /* mint tint */
+  background: #E3F6EC;
   border-color: #CBEAD9;
-  color: #1E4D37;
+  color: #154C35;
 }
 .btn-group .btn[data-act="absent"]:hover{
-  background: #FFF0EC; /* peach tint */
+  background: #FFF0EC;
   border-color: #FFD9CF;
   color: #6B2A2A;
 }
 
-/* 5) Active chip visual if you toggle it in JS */
-.chip.active{ transform: translateY(-1px); box-shadow: var(--shadow-sm); }
-
-/* 6) Gentle pressed feedback (buttons) */
-.btn:active{ transform: translateY(0); box-shadow: none; }
-
-/* 7) Slightly stronger placeholder for readability */
-.input::placeholder{ color: #93A0B6; }
-
-/* 8) Print: clean roster printouts */
+/* Print */
 @media print{
   .topbar, #toast { display: none !important; }
   .card, .table-wrap { box-shadow: none !important; }
-  body { background: #fff; }
-  .table thead th { background: #f5f7ff !important; }
+  body { background: #fff; color: #000; }
+  .table thead th { background: #EFF3FF !important; color: #0F172A !important; }
 }
