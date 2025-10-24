@@ -229,8 +229,32 @@ body{
 }
 
 .input.inline{ height:34px; }
-.select{ composes: input; }
-
+.select{
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  color: var(--text);
+  border-radius: 10px;
+  padding: 8px 10px;
+  outline: none;
+  transition: border-color .18s ease, box-shadow .18s ease, background .2s ease;
+  height: 34px;
+  appearance: none;
+  background-image:
+    linear-gradient(45deg, transparent 50%, #6b7280 50%),
+    linear-gradient(135deg, #6b7280 50%, transparent 50%),
+    linear-gradient(to right, transparent, transparent);
+  background-position:
+    calc(100% - 18px) calc(50% - 4px),
+    calc(100% - 12px) calc(50% - 4px),
+    calc(100% - 2.2rem) 0;
+  background-size: 6px 6px, 6px 6px, 2.4rem 100%;
+  background-repeat: no-repeat;
+}
+.select:focus{
+  border-color: var(--pastel-blue);
+  box-shadow: 0 0 0 4px var(--ring);
+  background: #fff;
+}
 /* ================== Buttons ================== */
 .btn{
   background: var(--btn-bg);
@@ -516,4 +540,89 @@ body{
   .card, .table-wrap { box-shadow: none !important; }
   body { background: #fff; color: #000; }
   .table thead th { background: #EFF3FF !important; color: #0F172A !important; }
+}
+/* ===== Student View: layout, chips, picker, mastery pills ===== */
+
+/* Sticky controls row for Student View (optional if you add a container with this class) */
+.sticky-controls{
+  position: sticky; top: 64px; z-index: 20;
+  background: color-mix(in oklab, #fff 88%, transparent);
+  backdrop-filter: blur(6px);
+  border-bottom: 1px solid var(--border);
+  padding-bottom: 8px; margin-bottom: 12px;
+}
+
+/* Independent session chips inside Student View */
+#sessionChipsStu{
+  display:flex; flex-wrap:wrap; gap:10px; margin:6px 0 8px;
+}
+@media (max-width: 640px){
+  #sessionChipsStu{ gap:8px; }
+}
+
+/* Student panel grid (left controls, right history) */
+.student-panel{
+  display:grid; gap:16px; grid-template-columns: 1.1fr 1fr;
+}
+@media (max-width: 960px){
+  .student-panel{ grid-template-columns: 1fr; }
+}
+
+/* Picker row (student + date + actions) */
+.picker{
+  display:flex; flex-wrap:wrap; gap:10px; align-items:center;
+}
+.picker .select, .picker .input.inline{ min-width: 220px; }
+.picker .btn-group{ margin-left:auto; }
+
+input[type="date"].input{
+  height: 34px;
+}
+
+/* Topic chips row for Student View */
+#topicChipsStu{
+  display:flex; flex-wrap:wrap; gap:10px; margin:8px 0 4px;
+}
+
+/* Mastery delta row */
+.delta-row{
+  display:flex; align-items:center; gap:8px; flex-wrap:wrap;
+}
+.delta-row .chip{ padding:6px 10px; }
+
+/* Compact ‘pill’ counters (for mastery %) */
+.pill{
+  display:inline-flex; align-items:center; gap:6px;
+  padding:6px 10px; border-radius:999px; font-weight:800;
+  border:1px solid var(--border); background: var(--panel-2);
+}
+.pill.ok{ background: color-mix(in oklab, var(--pastel-mint) 35%, #fff); }
+.pill.warn{ background: color-mix(in oklab, var(--pastel-sun) 35%, #fff); }
+.pill.info{ background: color-mix(in oklab, var(--pastel-blue) 35%, #fff); }
+
+/* Tiny progress (if you show mini bars under the pills) */
+.mini-progress{
+  height: 6px; width: 100%; border-radius: 999px;
+  background: #eef2ff; border:1px solid var(--border); overflow:hidden;
+}
+.mini-progress > span{
+  display:block; height:100%;
+  background: var(--grad-2);
+  width: 0%;
+  transition: width .4s ease;
+}
+
+/* Student history table density */
+#studentHistory.table.compact thead th,
+#studentHistory.table.compact tbody td{ padding: 8px 10px; }
+
+/* Chip focus rings for accessibility */
+.chip:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 4px var(--ring);
+}
+
+/* Ensure the Drawer takes full height on small screens */
+@media (max-height: 600px){
+  .drawer{ overflow:auto; }
 }
