@@ -24,14 +24,13 @@ const firebaseConfig = {
 };
 
 const app  = initializeApp(firebaseConfig);
-
-// --- App Check (reCAPTCHA v3) ---
 const RECAPTCHA_SITE_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc";
-try {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
-    isTokenAutoRefreshEnabled: true
-  });
+
+initializeAppCheck(app, {
+  provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
+  isTokenAutoRefreshEnabled: true
+});
+
   console.log("App Check initialized (reCAPTCHA v3)");
 } catch (e) {
   console.warn("App Check init failed:", e);
@@ -73,7 +72,6 @@ function escapeHtml(s){
   }[c]));
 }
 function errMsg(err){
-  // Try to surface meaningful messages from callable errors
   return err?.message || err?.code || err?.details || "Failed";
 }
 
