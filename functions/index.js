@@ -144,67 +144,109 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
 
 /* ---------------- Admin: List Users ---------------- */
 export const adminListUsers = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  await ensureIsAdmin(req);
-  const { pageToken = undefined } = req.data || {};
-  const page = await auth.listUsers(1000, pageToken);
-  const users = await Promise.all(page.users.map(userToDTO));
-  return { users, nextPageToken: page.pageToken ?? null };
+  try {
+    await ensureIsAdmin(req);
+    const { pageToken = undefined } = req.data || {};
+    const page = await auth.listUsers(1000, pageToken);
+    const users = await Promise.all(page.users.map(userToDTO));
+    return { users, nextPageToken: page.pageToken ?? null };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('adminListUsers failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
+
+
 
 /* ---------------- Admin: Set Role ---------------- */
 export const adminSetRole = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  await ensureIsAdmin(req);
-  const { uid, role } = req.data || {};
-  if (!uid || !role) throw new HttpsError("invalid-argument", "uid and role are required.");
-  await auth.setCustomUserClaims(uid, { role });
-  await auth.revokeRefreshTokens(uid);
-  await db.doc(`${USERS_COLLECTION}/${uid}`).set({ role, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
-  return await userToDTO(await auth.getUser(uid));
+  try {
+    await ensureIsAdmin(req);
+    const { uid, role } = req.data || {};
+    if (!uid || !role) throw new HttpsError("invalid-argument", "uid and role are required.");
+    await auth.setCustomUserClaims(uid, { role });
+    await auth.revokeRefreshTokens(uid);
+    await db.doc(`${USERS_COLLECTION}/${uid}`).set({ role, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    return await userToDTO(await auth.getUser(uid));
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('adminSetRole failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
+
 
 /* ---------------- Admin: Disable/Enable ---------------- */
 export const adminDisableUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  await ensureIsAdmin(req);
-  const { uid, disabled } = req.data || {};
-  if (!uid || typeof disabled !== "boolean") throw new HttpsError("invalid-argument", "uid and disabled required.");
-  await auth.updateUser(uid, { disabled });
-  return await userToDTO(await auth.getUser(uid));
+  try {
+    await ensureIsAdmin(req);
+    const { uid, disabled } = req.data || {};
+    if (!uid || typeof disabled !== "boolean") throw new HttpsError("invalid-argument", "uid and disabled required.");
+    await auth.updateUser(uid, { disabled });
+    return await userToDTO(await auth.getUser(uid));
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('adminDisableUser failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
+
 
 /* ---------------- Admin: Update Profile ---------------- */
 export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  await ensureIsAdmin(req);
-  const { uid, displayName = null, phone = null, dob = null } = req.data || {};
-  if (!uid) throw new HttpsError("invalid-argument", "uid required.");
-  if (displayName !== null) await auth.updateUser(uid, { displayName });
-  const patch = { updatedAt: FieldValue.serverTimestamp() };
-  if (typeof phone === "string") patch.phone = phone.trim() || null;
-  if (typeof dob === "string" || dob === null) patch.dob = dob || null;
-  await db.doc(`${USERS_COLLECTION}/${uid}`).set(patch, { merge: true });
-  return await userToDTO(await auth.getUser(uid));
+  try {
+    await ensureIsAdmin(req);
+    const { uid, displayName = null, phone = null, dob = null } = req.data || {};
+    if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+    if (displayName !== null) await auth.updateUser(uid, { displayName });
+    const patch = { updatedAt: FieldValue.serverTimestamp() };
+    if (typeof phone === "string") patch.phone = phone.trim() || null;
+    if (typeof dob === "string" || dob === null) patch.dob = dob || null;
+    await db.doc(`${USERS_COLLECTION}/${uid}`).set(patch, { merge: true });
+    return await userToDTO(await auth.getUser(uid));
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('adminUpdateProfile failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
+
 
 /* ---------------- Admin: Delete User (+username cleanup) ---------------- */
 export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  await ensureIsAdmin(req);
-  const { uid } = req.data || {};
-  if (!uid) throw new HttpsError("invalid-argument", "uid required.");
-  const mapping = await db.collection(USERNAMES_COLLECTION).where("uid","==",uid).limit(1).get();
-  await db.runTransaction(async (tx) => {
-    if (!mapping.empty) tx.delete(mapping.docs[0].ref);
-    tx.delete(db.doc(`${USERS_COLLECTION}/${uid}`));
-  });
-  await auth.deleteUser(uid);
-  return { ok: true };
+  try {
+    await ensureIsAdmin(req);
+    const { uid } = req.data || {};
+    if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+    const mapping = await db.collection(USERNAMES_COLLECTION).where("uid","==",uid).limit(1).get();
+    await db.runTransaction(async (tx) => {
+      if (!mapping.empty) tx.delete(mapping.docs[0].ref);
+      tx.delete(db.doc(`${USERS_COLLECTION}/${uid}`));
+    });
+    await auth.deleteUser(uid);
+    return { ok: true };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('adminDeleteUser failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
+
 
 /* ---------------- Login helper: username → email ---------------- */
 export const resolveUsername = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  const { identifier } = req.data || {};
-  if (!identifier) throw new HttpsError("invalid-argument", "identifier required.");
-  if (String(identifier).includes("@")) return { email: String(identifier).trim() };
-  const uname = validateUsername(identifier);
-  const doc = await db.doc(`${USERNAMES_COLLECTION}/${uname}`).get();
-  if (!doc.exists) throw new HttpsError("not-found", "No such username.");
-  return { email: doc.data()?.email || null };
+  try {
+    const { identifier } = req.data || {};
+    if (!identifier) throw new HttpsError("invalid-argument", "identifier required.");
+    if (String(identifier).includes("@")) return { email: String(identifier).trim() };
+    const uname = validateUsername(identifier);
+    const doc = await db.doc(`${USERNAMES_COLLECTION}/${uname}`).get();
+    if (!doc.exists) throw new HttpsError("not-found", "No such username.");
+    return { email: doc.data()?.email || null };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error('resolveUsername failed:', err);
+    throw new HttpsError('internal', err?.message || 'Internal error');
+  }
 });
