@@ -76,7 +76,8 @@ let activeClass = null;
 let roster = [];         // students for active class
 let attendanceMap = {};  // { studentUid: true/false } for today
 let searchTerm = "";
-
+let sessions = [];             // [{ id:'S1', title:'Session 1', order:10 }, ...]
+let activeSession = null;      // e.g., 'S1'
 // ---- Utility: today key "YYYY-MM-DD"
 const todayKey = new Date().toISOString().slice(0,10);
 
@@ -175,12 +176,59 @@ async function selectClass(classId){
   activeClass = classId;
   setText($('#activeClass'), `(${classId})`);
   highlightActiveClassChip(classId);
-  await refreshRosterAndAttendance();
-  // Optionally reload curriculum/progress panes
-  loadOverallProgress().catch(()=>{}); // non-blocking
+
+  // Load sessions for the class, then pick first/default.
+  await loadSessions();
+  if (!activeSession) {
+    // fallback default if no sessions configured in Firestore
+    sessions = sessions.length ? sessions : [{ id:'S1', title:'Session 1' }];
+    activeSession = sessions[0]?.id || 'S1';
+    setText($('#activeClass'), `(${classId}${activeSession ? ' • ' + activeSession : ''})`);
+
+  }
+  renderSessionChips(sessions);
+
+  await refreshRosterAndAttendance();     // now respects activeSession
+  loadOverallProgress().catch(()=>{});
   hydrateKanban().catch(()=>{});
   hydrateProgressTable().catch(()=>{});
 }
+
+async function loadSessions(){
+  sessions = [];
+  try{
+    const qs = await getDocs(collection(db, 'classes', activeClass, 'sessions'));
+    sessions = qs.docs.map(d => ({ id: d.id, ...d.data() }))
+                      .sort((a,b)=> (a.order||0) - (b.order||0));
+  }catch(e){
+    console.warn('loadSessions:', e);
+  }
+}
+
+function renderSessionChips(items){
+  const host = $('#sessionChips');        // OPTIONAL: add this div in HTML if you want visible chips
+  if (!host) return;                      // silently skip if not present
+  host.innerHTML = '';
+  items.forEach(it=>{
+    const b = document.createElement('button');
+    b.className = 'chip';
+    b.textContent = it.title || it.id;
+    b.setAttribute('role','tab');
+    if (it.id === activeSession) b.classList.add('active');
+    b.onclick = async ()=>{
+      activeSession = it.id;
+      $$('#sessionChips .chip').forEach(c=>{
+        c.classList.toggle('active', c === b);
+        c.setAttribute('aria-selected', c === b ? 'true' : 'false');
+      });
+      setText($('#activeClass'), `(${activeClass}${activeSession ? ' • ' + activeSession : ''})`);
+
+      await refreshRosterAndAttendance();
+    };
+    host.appendChild(b);
+  });
+}
+
 
 function highlightActiveClassChip(classId){
   $$('#classChips .chip').forEach(c=>{
@@ -218,25 +266,24 @@ async function loadRoster(){
 
 async function loadAttendance(){
   attendanceMap = {};
-  if (!activeClass) return;
+  if (!activeClass || !activeSession) return;
 
   try {
-    const qref = query(
-      collection(db, 'classes', activeClass, 'attendance'),
-      where('date', '==', todayKey)
+    const col = collection(
+      db, 'classes', activeClass, 'attendance',
+      todayKey, 'sessions', activeSession, 'entries'
     );
-    const qs = await getDocs(qref);
+    const qs = await getDocs(col);
     qs.forEach(docSnap => {
       const a = docSnap.data();
-      if (a && a.studentUid) {
-        attendanceMap[a.studentUid] = !!a.present;
-      }
+      if (a && a.studentUid) attendanceMap[a.studentUid] = !!a.present;
     });
   } catch (e) {
     console.error('loadAttendance:', e);
-    // keep attendanceMap empty; UI will show "Mark Present"
   }
 }
+
+
 
 // ===============================
 // Render roster + actions
@@ -315,11 +362,15 @@ function renderRoster(){
 // Attendance actions
 // ===============================
 async function markAttendance(studentUid, present){
-  if (!activeClass) return;
+  if (!activeClass || !activeSession) return;
   try{
-    const id = `${todayKey}_${studentUid}`;
-    await setDoc(doc(db, 'classes', activeClass, 'attendance', id), {
+    const ref = doc(
+      db, 'classes', activeClass, 'attendance',
+      todayKey, 'sessions', activeSession, 'entries', studentUid
+    );
+    await setDoc(ref, {
       date: todayKey,
+      sessionId: activeSession,
       studentUid,
       classId: activeClass,
       present,
@@ -332,6 +383,7 @@ async function markAttendance(studentUid, present){
     toast('Failed to mark');
   }
 }
+
 
 // ===============================
 // Summary
@@ -440,18 +492,20 @@ function wireTabs(){
 function wireToolbar(){
   $('#btnExport')?.addEventListener('click', ()=>{
     if (!roster.length) return toast('No data to export');
-    const rows = [
-      ['Name','Username','DOB','Parent','Attendance']
-    ];
-    roster.forEach(s=>{
-      rows.push([
-        s.displayName || '',
-        s.username || '',
-        s.dob || '',
-        s.parentPhone || s.parentEmail || '',
-        attendanceMap[s.uid] ? 'Present' : 'Absent'
-      ]);
-    });
+   const rows = [
+  ['Session','Date','Name','Username','DOB','Parent','Attendance']
+];
+roster.forEach(s=>{
+  rows.push([
+    activeSession || '',
+    todayKey,
+    s.displayName || '',
+    s.username || '',
+    s.dob || '',
+    s.parentPhone || s.parentEmail || '',
+    attendanceMap[s.uid] ? 'Present' : 'Absent'
+  ]);
+});
     const csv = rows.map(r => r.map(escapeCSV).join(',')).join('\n');
     downloadText(csv, `class_${activeClass || 'na'}_${todayKey}.csv`, 'text/csv');
   });
