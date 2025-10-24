@@ -305,37 +305,3 @@ export const resolveUsername = onCall({ region: REGION, enforceAppCheck: true },
     throw new HttpsError("internal", err?.message || "Internal error");
   }
 });
-
-/* ---------------- TEMPORARY: grant admin once (REMOVE after first use) ---------------- */
-export const grantAdminOnce = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
-  try {
-    if (!req.auth) throw new HttpsError("unauthenticated", "Sign in required.");
-
-    const owner = "thotasuryaprakash93@gmail.com";
-    const emailInToken = String(req.auth.token?.email || "").toLowerCase();
-
-    // Fallback if email missing in token
-    const email =
-      emailInToken ||
-      (await (async () => {
-        try {
-          const u = await auth.getUser(req.auth.uid);
-          return String(u.email || "").toLowerCase();
-        } catch {
-          return "";
-        }
-      })());
-
-    if (email !== owner.toLowerCase()) {
-      throw new HttpsError("permission-denied", "Owner only.");
-    }
-
-    await auth.setCustomUserClaims(req.auth.uid, { role: "admin" });
-    await auth.revokeRefreshTokens(req.auth.uid);
-    return { ok: true };
-  } catch (err) {
-    if (err instanceof HttpsError) throw err;
-    console.error("grantAdminOnce failed:", err);
-    throw new HttpsError("internal", err?.message || "Internal error");
-  }
-});
