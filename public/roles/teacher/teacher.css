@@ -266,3 +266,80 @@ body{
 
 /* Selection */
 ::selection{ background: color-mix(in oklab, var(--pastel-lav) 40%, #ffffff); color: #2A2D33; }
+/* ===== Pastel & A11y Enhancements (append to end) ===== */
+
+/* 1) color-mix fallbacks (put plain color first) */
+.chip, .chips .btn.ghost{
+  background: #F4F7FF; /* fallback */
+  background: color-mix(in oklab, var(--pastel-blue) 18%, #FFFFFF);
+  border-color: #DDE7FF; /* fallback */
+  border-color: color-mix(in oklab, var(--pastel-blue) 45%, var(--border));
+}
+.chip[aria-selected="true"], .chip.active{
+  background: #E8F0FF; /* fallback */
+  background: color-mix(in oklab, var(--pastel-blue) 35%, #FFFFFF);
+  border-color: #C7D9FF; /* fallback */
+  border-color: color-mix(in oklab, var(--pastel-blue) 65%, var(--border));
+}
+.table tbody tr:hover td{
+  background: #F7F4FF; /* fallback */
+  background: color-mix(in oklab, var(--pastel-lav) 8%, #FFFFFF);
+}
+.btn.ghost{
+  border-color: #D9E4FF; /* fallback */
+  border-color: color-mix(in oklab, var(--pastel-blue) 40%, var(--border));
+}
+.btn.success{
+  background: #EAF7F0; /* fallback */
+  background: color-mix(in oklab, var(--pastel-mint) 55%, #FFFFFF);
+  border-color: #CFEEDA; /* fallback */
+  border-color: color-mix(in oklab, var(--pastel-mint) 65%, var(--border));
+}
+.btn.danger{
+  background: #FFEDEA; /* fallback */
+  background: color-mix(in oklab, var(--pastel-peach) 55%, #FFFFFF);
+  border-color: #FFD2C8; /* fallback */
+  border-color: color-mix(in oklab, var(--pastel-peach) 65%, var(--border));
+}
+
+/* 2) Stronger, still-pastel header contrast */
+.table thead th{
+  color: #3A465A; /* slightly deeper than #445064 */
+}
+
+/* 3) Focus rings for chips & buttons */
+.chip:focus-visible,
+.btn:focus-visible,
+.input:focus-visible{
+  outline: none;
+  box-shadow: 0 0 0 4px var(--ring);
+}
+
+/* 4) Intentful hover states for Present/Absent (gentle pastels) */
+.btn-group .btn[data-act="present"]:hover{
+  background: #E3F6EC; /* mint tint */
+  border-color: #CBEAD9;
+  color: #1E4D37;
+}
+.btn-group .btn[data-act="absent"]:hover{
+  background: #FFF0EC; /* peach tint */
+  border-color: #FFD9CF;
+  color: #6B2A2A;
+}
+
+/* 5) Active chip visual if you toggle it in JS */
+.chip.active{ transform: translateY(-1px); box-shadow: var(--shadow-sm); }
+
+/* 6) Gentle pressed feedback (buttons) */
+.btn:active{ transform: translateY(0); box-shadow: none; }
+
+/* 7) Slightly stronger placeholder for readability */
+.input::placeholder{ color: #93A0B6; }
+
+/* 8) Print: clean roster printouts */
+@media print{
+  .topbar, #toast { display: none !important; }
+  .card, .table-wrap { box-shadow: none !important; }
+  body { background: #fff; }
+  .table thead th { background: #f5f7ff !important; }
+}
