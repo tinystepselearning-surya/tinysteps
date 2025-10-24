@@ -7,13 +7,28 @@
 </head>
 <body>
   <h1>Seed Demo Data</h1>
-  <p>Signed in as: <span id="who">…</span></p>
-  <button id="seedBtn" disabled>Seed Demo Data</button>
-  <pre id="out" style="white-space:pre-wrap"></pre>
+
+  <section style="margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:8px">
+    <h3>Sign in</h3>
+    <div>
+      <label>Email <input id="email" type="email" /></label>
+      <label>Password <input id="password" type="password" /></label>
+      <button id="loginBtn">Sign in</button>
+      <button id="logoutBtn" disabled>Sign out</button>
+    </div>
+    <p>Signed in as: <span id="who">–</span></p>
+    <p>Role (custom claim): <span id="role">–</span></p>
+  </section>
+
+  <section>
+    <button id="seedBtn" disabled>Seed Demo Data</button>
+    <pre id="out" style="white-space:pre-wrap"></pre>
+  </section>
 
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-    import { getAuth, onAuthStateChanged, getIdTokenResult } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, getIdTokenResult,
+             signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
     import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 
@@ -23,55 +38,69 @@
       projectId: "tinystepselearning-surya",
     });
 
-    // App Check (since the callable enforces it)
+    // App Check (debug tip below if you don't have a site key yet)
     initializeAppCheck(app, {
-      // TODO: replace with your real site key; for dev you can use debug mode (see note below)
       provider: new ReCaptchaV3Provider("RECAPTCHA_V3_SITE_KEY"),
       isTokenAutoRefreshEnabled: true,
     });
 
     const auth = getAuth(app);
     const functions = getFunctions(app, "asia-south1");
+
+    const email = document.getElementById("email");
+    const password = document.getElementById("password");
+    const loginBtn = document.getElementById("loginBtn");
+    const logoutBtn = document.getElementById("logoutBtn");
     const who = document.getElementById("who");
+    const roleEl = document.getElementById("role");
     const seedBtn = document.getElementById("seedBtn");
     const out = document.getElementById("out");
 
-    onAuthStateChanged(auth, async (user) => {
-      if (!user) {
-        who.textContent = "Not signed in. Please sign in as admin.";
-        return;
-      }
-      who.textContent = user.email || user.uid;
+    loginBtn.onclick = async () => {
+      loginBtn.disabled = true;
+      try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); }
+      catch (e) { alert(e.message || e); }
+      finally { loginBtn.disabled = false; }
+    };
+    logoutBtn.onclick = async () => { await signOut(auth); };
 
-      // ADMIN GUARD
+    onAuthStateChanged(auth, async (user) => {
+      who.textContent = user ? (user.email || user.uid) : "Not signed in";
+      logoutBtn.disabled = !user;
+      seedBtn.disabled = true;
+      roleEl.textContent = "–";
+
+      if (!user) return;
+
       const token = await getIdTokenResult(user, true);
-      if (token.claims?.role !== "admin") {
+      const role = token.claims?.role || "none";
+      roleEl.textContent = role;
+
+      if (role !== "admin") {
         out.textContent = "You are signed in, but not an admin. Ask an admin to grant role: 'admin'.";
         return;
       }
 
       seedBtn.disabled = false;
       seedBtn.onclick = async () => {
-        seedBtn.disabled = true;
-        seedBtn.textContent = "Seeding…";
+        seedBtn.disabled = true; seedBtn.textContent = "Seeding…";
         try {
-          const fn = httpsCallable(functions, "seedDemoData");
-          const res = await fn({});
+          const seed = httpsCallable(functions, "seedDemoData");
+          const res = await seed({});
           out.textContent = JSON.stringify(res.data, null, 2);
           alert("Seeding complete ✅");
         } catch (e) {
-          console.error(e);
-          out.textContent = String(e);
+          console.error(e); out.textContent = String(e);
           alert("Seeding failed ❌");
         } finally {
-          seedBtn.disabled = false;
-          seedBtn.textContent = "Seed Demo Data";
+          seedBtn.disabled = false; seedBtn.textContent = "Seed Demo Data";
         }
       };
     });
 
-    // DEV NOTE: If you don't have a reCAPTCHA v3 site key yet, enable debug mode locally once:
+    // DEV: If you don't have a reCAPTCHA v3 site key yet, you can use App Check debug once in your browser console:
     // localStorage.setItem('firebase-app-check-debug-token', 'true'); location.reload();
   </script>
 </body>
+
 </html>
