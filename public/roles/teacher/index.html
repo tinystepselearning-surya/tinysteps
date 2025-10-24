@@ -5,35 +5,95 @@
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Tiny Steps — Teacher</title>
   <meta name="robots" content="noindex,nofollow"/>
+
+  <!-- Shared + page styles -->
   <link rel="stylesheet" href="/shared/ui.css"/>
   <link rel="stylesheet" href="./teacher.css"/>
+
+  <!-- Basic theming -->
+  <meta name="theme-color" content="#111"/>
 </head>
 <body>
-  <header class="topbar">
-    <div class="brand"><div class="logo-circle">TS</div><span>Teacher</span></div>
-    <div><button id="signOutBtn" class="btn">Sign out</button></div>
+  <!-- Top bar -->
+  <header class="topbar" role="banner">
+    <div class="brand">
+      <div class="logo-circle" aria-hidden="true">TS</div>
+      <span>Teacher</span>
+    </div>
+    <div>
+      <button id="signOutBtn" class="btn" aria-label="Sign out">Sign out</button>
+    </div>
   </header>
 
-  <main class="wrap">
-    <section class="card">
+  <main class="wrap" role="main">
+    <!-- Welcome / role check -->
+    <section class="card" aria-live="polite">
       <h1>Teacher Dashboard</h1>
       <p class="muted" id="welcome">Loading…</p>
-      <div class="grid-2">
-        <div class="card">
-          <h2>Today’s Classes</h2>
-          <ul id="classesList" class="muted">Loading…</ul>
+    </section>
+
+    <!-- Classes & quick stats -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-head">
+          <h2>Your Classes</h2>
+          <div class="muted" id="todayLabel"></div>
         </div>
-        <div class="card">
-          <h2>Pending Reviews</h2>
-          <ul id="reviewsList" class="muted">Loading…</ul>
+        <div id="classChips" class="chips" role="tablist" aria-label="Class selector">
+          <div class="muted">No classes assigned yet.</div>
         </div>
       </div>
+
+      <div class="card">
+        <div class="card-head">
+          <h2>Today’s Summary</h2>
+          <button id="refreshBtn" class="btn ghost" aria-label="Refresh roster">Refresh</button>
+        </div>
+        <ul class="stats" id="todayStats">
+          <li><span class="label">Present</span><span id="statPresent">0</span></li>
+          <li><span class="label">Absent</span><span id="statAbsent">0</span></li>
+          <li><span class="label">Total</span><span id="statTotal">0</span></li>
+        </ul>
+      </div>
     </section>
+
+    <!-- Roster & attendance -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Roster <span id="activeClass" class="muted"></span></h2>
+        <div class="actions">
+          <label class="sr-only" for="searchInput">Search students</label>
+          <input id="searchInput" class="input" placeholder="Search name or username…" autocomplete="off" />
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table class="table" aria-describedby="activeClass">
+          <thead>
+            <tr>
+              <th scope="col">Name</th>
+              <th scope="col">Username</th>
+              <th scope="col">DOB</th>
+              <th scope="col">Parent</th>
+              <th scope="col">Attendance</th>
+            </tr>
+          </thead>
+          <tbody id="rosterTbody">
+            <tr><td colspan="5" class="muted">Select a class…</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Toast -->
+    <div id="toast" class="toast" role="status" aria-live="polite"></div>
   </main>
 
+  <!-- Shared firebase/app init and role guard (keep order) -->
   <script type="module" src="/shared/firebase-init.js"></script>
   <script type="module" src="/shared/guard.js"></script>
+
+  <!-- Page logic -->
   <script type="module" src="./teacher.js"></script>
 </body>
 </html>
-
