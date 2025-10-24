@@ -1,13 +1,13 @@
-// Tiny Steps — Teacher Front-End (v5) for index.html (2025-10-25)
+// Tiny Steps — Teacher (Unified Student Workspace) v6 — 2025-10-25
 // Path: /roles/teacher/teacher.js
-// Compatible with Firebase v11 CDN modules + your HTML structure.
+// Firebase v11 CDN. Roles: teacher/admin. All actions in one Student View.
 
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
 import {
   getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc,
-  serverTimestamp, orderBy, limit, addDoc
+  addDoc, serverTimestamp, orderBy, limit
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-firestore.js";
 
 /* ========= Firebase bootstrap ========= */
@@ -33,26 +33,25 @@ const db = getFirestore(app);
 /* ========= Utilities ========= */
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
-const todayYMD = () => {
-  const d = new Date();
+const todayYMD = (d = new Date()) => {
   const p = (n) => String(n).padStart(2, "0");
   return `${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}`;
 };
 const humanDate = (d = new Date()) =>
   d.toLocaleString(undefined, { weekday: "long", month: "short", day: "numeric" });
 
-function toast(msg) {
-  const t = $("#toast");
-  if (!t) return alert(msg);
-  t.textContent = msg;
-  t.classList.add("show");
-  setTimeout(() => t.classList.remove("show"), 1800);
-}
-
 function csvEscape(v) {
   if (v == null) return "";
   const s = String(v);
   return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+function toast(msg, type = "info") {
+  const t = $("#toast");
+  if (!t) return alert(msg);
+  t.textContent = msg;
+  t.dataset.type = type;
+  t.classList.add("show");
+  setTimeout(() => t.classList.remove("show"), 1800);
 }
 
 /* ========= State ========= */
@@ -62,97 +61,20 @@ const S = {
   isAdmin: false,
   isTeacher: false,
 
-  students: [],           // [{id, name, username, className, grade, parentName, parentEmail, dob, teacherId}]
-  classes: [],            // unique className/grade buckets
+  students: [],              // [{ id, name, username, className, grade, dob, parentName, parentEmail, teacherId }]
+  classes: [],
   activeClass: null,
 
   sessions: ["3:00–3:35", "4:00–4:40", "5:00–5:35", "6:15–7:00", "7:00–7:35", "8:00–8:35"],
   activeSession: null,
 
-  // Attendance cache for today: { [studentId]: "present"|"absent"|undefined }
-  attendanceToday: {},
-
+  date: new Date(),
   lastSelectedStudentId: null,
+
+  attendanceToday: {},       // { [studentId]: "present"|"absent" }
 };
 
-/* ========= Wire page scaffolding ========= */
-function initStaticUI() {
-  $("#todayLabel").textContent = humanDate();
-  $("#todayLabelClone").textContent = humanDate();
-
-  // Tabs
-  const tabs = $$(".tabs .tab");
-  tabs.forEach((btn) => {
-    btn.addEventListener("click", () => {
-      tabs.forEach(b => b.setAttribute("aria-selected", String(b === btn)));
-      const target = btn.id.replace("tab-", "pane-");
-      $$(".wrap > section[role='tabpanel']").forEach(p => p.hidden = (p.id !== target));
-    });
-  });
-
-  // Search ("/" focus)
-  document.addEventListener("keydown", (e) => {
-    if (e.key === "/" && document.activeElement?.tagName !== "INPUT" && document.activeElement?.tagName !== "TEXTAREA") {
-      e.preventDefault();
-      $("#searchInput")?.focus();
-    }
-  });
-
-  // Toolbar actions
-  $("#btnExport")?.addEventListener("click", exportCSV);
-  $("#btnAddNote")?.addEventListener("click", () => showModal("#modalNote", true));
-  $("#modalNoteClose")?.addEventListener("click", () => showModal("#modalNote", false));
-  $("#btnCancelNote")?.addEventListener("click", () => showModal("#modalNote", false));
-  $("#btnSaveNote")?.addEventListener("click", saveTeacherNote);
-
-  // Drawer
-  $("#drawerClose")?.addEventListener("click", () => showDrawer(false));
-
-  // Refresh summary/progress
-  $("#refreshBtn")?.addEventListener("click", refreshTodaySummary);
-  $("#btnRefreshProgress")?.addEventListener("click", loadRecentProgress);
-
-  // Quick actions
-  $("#btnMarkAllPresent")?.addEventListener("click", markAllPresent);
-  $("#btnClearAttendance")?.addEventListener("click", clearAttendanceMarks);
-
-  // Student View
-  $("#btnSaveStuTopic")?.addEventListener("click", saveStudentViewTopic);
-  $("#btnSaveStudentAll")?.addEventListener("click", saveStudentViewAll);
-  $("#btnRefreshStudent")?.addEventListener("click", refreshStudentView);
-  $("#datePicker")?.addEventListener("change", refreshStudentView);
-  $$("#pane-student [data-delta-stu]").forEach(b => {
-    b.addEventListener("click", () => {
-      const step = Number(b.dataset.deltaStu || "0");
-      const slider = $("#masteryDeltaStu");
-      slider.value = Math.max(0, Math.min(25, Number(slider.value || 0) + step));
-    });
-  });
-
-  // Sign out
-  $("#signOutBtn")?.addEventListener("click", () => signOut(auth));
-}
-
-function showModal(sel, on) {
-  const m = $(sel);
-  if (!m) return;
-  m.hidden = !on;
-  if (on) $("#noteText")?.focus();
-}
-
-function showDrawer(on, student = null) {
-  const d = $("#studentDrawer");
-  if (!d) return;
-  d.hidden = !on;
-  if (on && student) {
-    $("#drawerName").textContent = student.name || "Student";
-    $("#drawerAvatar").textContent = (student.name || "S").slice(0, 1).toUpperCase();
-    $("#drawerClass").textContent = student.className || student.grade || "Class —";
-    loadStudentDrawerData(student.id);
-  }
-}
-
-/* ========= Auth gate ========= */
+/* ========= Init ========= */
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
     location.href = "/auth.html?next=/roles/teacher/index.html";
@@ -168,26 +90,102 @@ onAuthStateChanged(auth, async (user) => {
     return;
   }
 
+  // Header / subheader
   $("#welcomeName").textContent = user.displayName || user.email || "Teacher";
   $("#welcome").textContent = `Signed in as ${user.email || "user"} • ${S.isAdmin ? "Admin" : "Teacher"}`;
+  $("#todayLabel").textContent = humanDate(S.date);
 
-  initStaticUI();
+  wireStaticUI();
   await loadStudents();
   buildClassChips();
   buildSessionChips();
 
-  // Default select first class + first session if available
+  // Default selects
   if (S.classes.length) selectClass(S.classes[0]);
   if (S.sessions.length) selectSession(S.sessions[0]);
 
-  wireSearch();
+  refreshKPIs();
   refreshTodaySummary();
-  loadRecentProgress();
+  refreshStudentView(); // if a student is already selected
 });
 
-/* ========= Data: Students & Attendance ========= */
+/* ========= UI wiring ========= */
+function wireStaticUI() {
+  // Sign out
+  $("#signOutBtn")?.addEventListener("click", () => signOut(auth));
+
+  // Search quick-focus
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {
+      e.preventDefault();
+      $("#searchInput")?.focus();
+    }
+  });
+  $("#searchInput")?.addEventListener("input", filterRosterBySearch);
+
+  // Date & session
+  $("#datePicker")?.addEventListener("change", (e) => {
+    const val = e.currentTarget.value; // yyyy-mm-dd
+    if (val) {
+      const [y, m, d] = val.split("-").map(Number);
+      S.date = new Date(y, m - 1, d);
+      $("#todayLabel").textContent = humanDate(S.date);
+      // Re-read attendance for that date (for simplicity, clear cache in this pass)
+      S.attendanceToday = {};
+      toast("Date changed");
+      refreshKPIs();
+      refreshTodaySummary();
+      renderRoster();
+    }
+  });
+
+  // Student view attendance toggles
+  $("#btnStuPresent")?.addEventListener("click", () => {
+    $("#btnStuPresent").classList.add("active");
+    $("#btnStuAbsent").classList.remove("active");
+  });
+  $("#btnStuAbsent")?.addEventListener("click", () => {
+    $("#btnStuAbsent").classList.add("active");
+    $("#btnStuPresent").classList.remove("active");
+  });
+
+  // Student dropdown + actions
+  $("#studentSelect")?.addEventListener("change", (e) => {
+    S.lastSelectedStudentId = e.currentTarget.value || null;
+    refreshStudentView();
+  });
+  $$("#deltaChips .chip").forEach(c => {
+    c.addEventListener("click", () => {
+      const step = Number(c.dataset.delta || "0");
+      const slider = $("#masteryDelta");
+      slider.value = Math.max(0, Math.min(25, Number(slider.value || 0) + step));
+    });
+  });
+  $("#btnSaveAll")?.addEventListener("click", saveAllForStudent);
+  $("#btnRefreshStudent")?.addEventListener("click", refreshStudentView);
+
+  // Quick attendance (roster)
+  $("#btnMarkAllPresent")?.addEventListener("click", markAllPresent);
+
+  // Export
+  $("#btnExport")?.addEventListener("click", exportCSV);
+
+  // Modal (Add Note)
+  $("#btnAddNote")?.addEventListener("click", () => showModal(true));
+  $("#modalNoteClose")?.addEventListener("click", () => showModal(false));
+  $("#btnCancelNote")?.addEventListener("click", () => showModal(false));
+  $("#btnSaveNote")?.addEventListener("click", saveTeacherNote);
+}
+
+function showModal(on) {
+  const m = $("#modalNote");
+  if (!m) return;
+  m.hidden = !on;
+  if (on) $("#noteText")?.focus();
+}
+
+/* ========= Load students & build chips ========= */
 async function loadStudents() {
-  // Teachers: students where teacherId == uid; Admin: recent slice
   let qRef;
   if (S.isAdmin) {
     qRef = query(collection(db, "students"), orderBy("createdAt", "desc"), limit(100));
@@ -197,84 +195,57 @@ async function loadStudents() {
   const snap = await getDocs(qRef);
   S.students = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  // Preload today's attendance
-  await Promise.all(S.students.map(async (st) => {
-    const aRef = doc(db, "students", st.id, "attendance", todayYMD());
-    const a = await getDoc(aRef);
-    if (a.exists()) S.attendanceToday[st.id] = a.data().status;
-  }));
-
-  // Populate Student View dropdown
+  // Populate student select
   const sel = $("#studentSelect");
   if (sel) {
     sel.innerHTML = `<option value="">Select a student…</option>` +
       S.students.map(s => `<option value="${s.id}">${csvEscape(s.name || s.username || s.id)}</option>`).join("");
-    sel.addEventListener("change", () => {
-      S.lastSelectedStudentId = sel.value || null;
-      refreshStudentView();
-    });
   }
 }
-
 function buildClassChips() {
   const set = new Set();
   S.students.forEach(s => set.add(s.className || s.grade || "Unassigned"));
   S.classes = Array.from(set);
-  const parent = $("#classChips");
-  parent.innerHTML = S.classes.length
-    ? ""
-    : `<div class="muted">No classes assigned yet.</div>`;
+  const wrap = $("#classChips");
+  wrap.innerHTML = S.classes.length ? "" : `<div class="muted">No classes assigned yet.</div>`;
   S.classes.forEach(c => {
     const b = document.createElement("button");
     b.className = "chip";
-    b.role = "tab";
     b.textContent = c;
     b.addEventListener("click", () => selectClass(c));
-    parent.appendChild(b);
+    wrap.appendChild(b);
   });
 }
-
 function buildSessionChips() {
-  const parent1 = $("#sessionChips");
-  const parent2 = $("#sessionChipsStu");
-  [parent1, parent2].forEach((parent, idx) => {
-    if (!parent) return;
-    parent.innerHTML = "";
-    S.sessions.forEach(s => {
-      const b = document.createElement("button");
-      b.className = "chip";
-      b.role = "tab";
-      b.textContent = s;
-      b.addEventListener("click", () => {
-        if (idx === 0) selectSession(s);
-        else selectSession(s, true);
-      });
-      parent.appendChild(b);
-    });
+  const wrap = $("#sessionChips");
+  wrap.innerHTML = "";
+  S.sessions.forEach(s => {
+    const b = document.createElement("button");
+    b.className = "chip";
+    b.textContent = s;
+    b.addEventListener("click", () => selectSession(s));
+    wrap.appendChild(b);
   });
 }
 
 function selectClass(cls) {
   S.activeClass = cls;
   $("#activeClass").textContent = `• ${cls}`;
-  // Visual select
-  $$("#classChips .chip").forEach(b => b.classList.toggle("active", b.textContent === cls));
+  $$("#classChips .chip").forEach(ch => ch.classList.toggle("active", ch.textContent === cls));
   renderRoster();
   refreshKPIs();
+  refreshTodaySummary();
 }
-
-function selectSession(s, isStudentView = false) {
+function selectSession(s) {
   S.activeSession = s;
-  const parent = isStudentView ? "#sessionChipsStu" : "#sessionChips";
-  $$(parent + " .chip").forEach(b => b.classList.toggle("active", b.textContent === s));
-  if (!isStudentView) renderRoster();
+  $$("#sessionChips .chip").forEach(ch => ch.classList.toggle("active", ch.textContent === s));
+  toast(`Session: ${s}`);
 }
 
-/* ========= Roster table ========= */
+/* ========= Roster (inline attendance only) ========= */
 function renderRoster() {
   const tb = $("#rosterTbody");
   if (!tb) return;
-
   const rows = S.students
     .filter(s => (s.className || s.grade || "Unassigned") === S.activeClass)
     .map(s => {
@@ -283,9 +254,7 @@ function renderRoster() {
       const absentOn = status === "absent" ? "active" : "";
       return `
         <tr data-id="${s.id}">
-          <td>
-            <button class="link" data-open-drawer="${s.id}">${csvEscape(s.name || "Student")}</button>
-          </td>
+          <td><button class="link" data-pick="${s.id}">${csvEscape(s.name || "Student")}</button></td>
           <td>${csvEscape(s.username || "—")}</td>
           <td>${csvEscape(s.dob || "—")}</td>
           <td>${csvEscape(s.parentName || s.parentEmail || "—")}</td>
@@ -301,13 +270,12 @@ function renderRoster() {
 
   tb.innerHTML = rows.length ? rows.join("") : `<tr><td colspan="5" class="muted">No students in this class.</td></tr>`;
 
-  // Wire row actions
+  // Wire attendance
   $$("#rosterTbody [data-attend]").forEach(btn => {
     btn.addEventListener("click", async (e) => {
       const tr = e.currentTarget.closest("tr");
       const sid = tr.dataset.id;
       await markAttendance(sid, e.currentTarget.dataset.attend);
-      // Toggle UI state
       tr.querySelectorAll("[data-attend]").forEach(b => b.classList.remove("active"));
       e.currentTarget.classList.add("active");
       refreshKPIs();
@@ -315,29 +283,24 @@ function renderRoster() {
     });
   });
 
-  $$("#rosterTbody [data-open-drawer]").forEach(a => {
+  // Click name -> auto-select student in workspace
+  $$("#rosterTbody [data-pick]").forEach(a => {
     a.addEventListener("click", () => {
-      const sid = a.dataset.openDrawer;
-      const st = S.students.find(x => x.id === sid);
-      if (st) {
-        S.lastSelectedStudentId = sid;
-        $("#studentSelect").value = sid;
-        showDrawer(true, st);
-      }
+      const sid = a.dataset.pick;
+      S.lastSelectedStudentId = sid;
+      $("#studentSelect").value = sid;
+      refreshStudentView();
+      toast("Loaded in Student Workspace");
+      window.scrollTo({ top: $("#studentWorkspace").offsetTop - 12, behavior: "smooth" });
     });
   });
 }
 
 async function markAttendance(studentId, status) {
-  const ymd = todayYMD();
-  const ref = doc(db, "students", studentId, "attendance", ymd);
-  await setDoc(ref, {
-    status, markedBy: S.user.uid, markedAt: serverTimestamp(),
-  }, { merge: true });
+  const ref = doc(db, "students", studentId, "attendance", todayYMD(S.date));
+  await setDoc(ref, { status, markedBy: S.user.uid, markedAt: serverTimestamp() }, { merge: true });
   S.attendanceToday[studentId] = status;
-  toast(`Marked ${status}`);
 }
-
 function markAllPresent() {
   const ids = S.students.filter(s => (s.className || s.grade || "Unassigned") === S.activeClass).map(s => s.id);
   Promise.all(ids.map(id => markAttendance(id, "present"))).then(() => {
@@ -345,14 +308,6 @@ function markAllPresent() {
     refreshKPIs();
     refreshTodaySummary();
   });
-}
-
-function clearAttendanceMarks() {
-  const ids = S.students.filter(s => (s.className || s.grade || "Unassigned") === S.activeClass).map(s => s.id);
-  ids.forEach(id => delete S.attendanceToday[id]);
-  renderRoster();
-  refreshKPIs();
-  refreshTodaySummary();
 }
 
 /* ========= KPIs & Today summary ========= */
@@ -372,40 +327,23 @@ function refreshKPIs() {
   bar.style.width = `${pct}%`;
   bar.setAttribute("aria-valuenow", String(pct));
 }
-
 function refreshTodaySummary() {
-  // For now, mirror KPIs as "today" since both are for the same class + date
   $("#tPresent").textContent = $("#statPresent").textContent;
   $("#tAbsent").textContent = $("#statAbsent").textContent;
   $("#tTotal").textContent  = $("#statTotal").textContent;
 }
 
-/* ========= Search & Filters ========= */
-function wireSearch() {
-  $("#searchInput")?.addEventListener("input", (e) => {
-    const term = e.currentTarget.value.toLowerCase();
-    const tb = $("#rosterTbody");
-    if (!tb) return;
-    $$("#rosterTbody tr").forEach(tr => {
-      const txt = tr.innerText.toLowerCase();
-      tr.style.display = txt.includes(term) ? "" : "none";
-    });
-  });
-
-  // Filter chips (area tags) – optional future use
-  $$("#filterChips .chip").forEach(ch => {
-    ch.addEventListener("click", () => {
-      $$("#filterChips .chip").forEach(c => c.classList.remove("active"));
-      ch.classList.add("active");
-    });
+/* ========= Search filter ========= */
+function filterRosterBySearch(e) {
+  const term = (e?.currentTarget?.value || "").toLowerCase();
+  $$("#rosterTbody tr").forEach(tr => {
+    tr.style.display = tr.innerText.toLowerCase().includes(term) ? "" : "none";
   });
 }
 
 /* ========= Export CSV ========= */
 function exportCSV() {
-  const rows = [
-    ["Name", "Username", "DOB", "Parent", "Class", "Attendance (Today)"]
-  ];
+  const rows = [["Name", "Username", "DOB", "Parent", "Class", "Attendance (Today)"]];
   S.students
     .filter(s => (s.className || s.grade || "Unassigned") === S.activeClass)
     .forEach(s => rows.push([
@@ -414,22 +352,19 @@ function exportCSV() {
       s.className || s.grade || "Unassigned",
       S.attendanceToday[s.id] || ""
     ]));
-
   const csv = rows.map(r => r.map(csvEscape).join(",")).join("\n");
   const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
-  a.download = `Roster_${S.activeClass || "class"}_${todayYMD()}.csv`;
+  a.download = `Roster_${S.activeClass || "class"}_${todayYMD(S.date)}.csv`;
   a.click();
   URL.revokeObjectURL(a.href);
 }
 
-/* ========= Modal: Save Note ========= */
+/* ========= Notes ========= */
 async function saveTeacherNote() {
   const txt = $("#noteText").value.trim();
-  if (!txt) { toast("Type a note first."); return; }
-
-  // If a student was last opened, save under their notes; else save under teacher's space
+  if (!txt) return toast("Type a note first", "warn");
   if (S.lastSelectedStudentId) {
     await addDoc(collection(db, "students", S.lastSelectedStudentId, "notes"), {
       text: txt, by: S.user.uid, createdAt: serverTimestamp()
@@ -440,173 +375,98 @@ async function saveTeacherNote() {
     });
   }
   $("#noteText").value = "";
-  showModal("#modalNote", false);
-  toast("Note saved");
-  if (S.lastSelectedStudentId) loadStudentDrawerData(S.lastSelectedStudentId);
+  showModal(false);
+  toast("Note saved", "success");
 }
 
-/* ========= Drawer data ========= */
-async function loadStudentDrawerData(studentId) {
-  // Progress
-  const progQ = query(collection(db, "students", studentId, "progress"), orderBy("updatedAt", "desc"), limit(10));
-  const pSnap = await getDocs(progQ);
-  const rows = pSnap.docs.map(d => {
-    const x = d.data();
-    const when = x.updatedAt?.toDate?.() ? x.updatedAt.toDate().toLocaleString() : "—";
-    return `<tr><td>${csvEscape(x.area || "")}</td><td>${csvEscape(x.topic || x.topicId || "")}</td><td>${csvEscape(x.mastery || "")}</td><td>${when}</td></tr>`;
-  });
-  $("#drawerProgress").innerHTML = rows.length ? rows.join("") : `<tr><td colspan="4" class="muted">No entries</td></tr>`;
+/* ========= Student Workspace (attendance + curriculum + progress) ========= */
+async function refreshStudentView() {
+  const sid = S.lastSelectedStudentId;
+  const nameEl = $("#studentNameHdr");
+  const pctP = $("#pPct"), pctG = $("#gPct"), pctS = $("#sPct");
+  const hist = $("#studentHistory");
 
-  // Notes
-  const nQ = query(collection(db, "students", studentId, "notes"), orderBy("createdAt", "desc"), limit(10));
-  const nSnap = await getDocs(nQ);
-  if (!nSnap.empty) {
-    const list = document.createElement("div");
-    list.className = "stack";
-    nSnap.forEach(d => {
-      const x = d.data();
-      const when = x.createdAt?.toDate?.() ? x.createdAt.toDate().toLocaleString() : "";
-      const div = document.createElement("div");
-      div.className = "note-card";
-      div.innerHTML = `<div class="muted" style="font-size:12px">${when}</div><div>${csvEscape(x.text || "")}</div>`;
-      list.appendChild(div);
-    });
-    const wrap = $("#drawerNotes");
-    wrap.className = "stack";
-    wrap.innerHTML = "";
-    wrap.appendChild(list);
-  } else {
-    const wrap = $("#drawerNotes");
-    wrap.className = "empty";
-    wrap.innerHTML = `<div class="title">No notes</div><div class="hint">Add a note from Quick Actions or roster row menu.</div>`;
-  }
-}
-
-/* ========= Topic Progress (Recent) ========= */
-async function loadRecentProgress() {
-  const tbody = $("#progressTbody");
-  if (!tbody) return;
-
-  // If admin, show global; else show teacher's students only
-  let progs = [];
-  if (S.isAdmin) {
-    // Admin view — this is heavier in real life; keep small
-    const snap = await getDocs(query(collection(db, "students"), orderBy("createdAt", "desc"), limit(25)));
-    const ids = snap.docs.map(d => d.id);
-    for (const id of ids) {
-      const qPro = query(collection(db, "students", id, "progress"), orderBy("updatedAt", "desc"), limit(2));
-      const ps = await getDocs(qPro);
-      ps.forEach(p => progs.push({ sid: id, ...p.data() }));
-    }
-  } else {
-    const mine = S.students.map(s => s.id);
-    for (const id of mine) {
-      const qPro = query(collection(db, "students", id, "progress"), orderBy("updatedAt", "desc"), limit(2));
-      const ps = await getDocs(qPro);
-      ps.forEach(p => progs.push({ sid: id, ...p.data() }));
-    }
-  }
-
-  if (!progs.length) {
-    tbody.innerHTML = `<tr><td colspan="5" class="muted">No updates yet.</td></tr>`;
+  if (!sid) {
+    nameEl.textContent = "—";
+    pctP.textContent = "0%"; pctG.textContent = "0%"; pctS.textContent = "0%";
+    hist.innerHTML = `<tr><td colspan="4" class="muted">Pick a student…</td></tr>`;
     return;
   }
+  const st = S.students.find(x => x.id === sid);
+  nameEl.textContent = st?.name || st?.username || sid;
 
-  const rows = progs.slice(0, 20).map(x => {
-    const st = S.students.find(s => s.id === x.sid);
-    const nm = st?.name || st?.username || x.sid;
+  // Load today’s attendance doc (optional read; we keep local cache)
+  const aRef = doc(db, "students", sid, "attendance", todayYMD(S.date));
+  const aSnap = await getDoc(aRef);
+  const status = aSnap.exists() ? aSnap.data().status : S.attendanceToday[sid];
+  $("#btnStuPresent").classList.toggle("active", status === "present");
+  $("#btnStuAbsent").classList.toggle("active", status === "absent");
+
+  // Load progress to compute area averages & fill history
+  const pSnap = await getDocs(collection(db, "students", sid, "progress"));
+  let phon = 0, gram = 0, speak = 0, totP = 0, totG = 0, totS = 0;
+  const rows = [];
+  pSnap.forEach(d => {
+    const x = d.data();
+    const sc = ({ not_started: 0, emerging: 25, developing: 50, proficient: 75, mastered: 100 })[x.mastery || "not_started"] || 0;
+    if (x.area === "phonics") { phon += sc; totP++; }
+    else if (x.area === "grammar") { gram += sc; totG++; }
+    else if (x.area === "speaking") { speak += sc; totS++; }
     const when = x.updatedAt?.toDate?.() ? x.updatedAt.toDate().toLocaleString() : "—";
-    return `<tr><td>${csvEscape(nm)}</td><td>${csvEscape(x.area || "")}</td><td>${csvEscape(x.topic || x.topicId || "")}</td><td>${csvEscape(x.mastery || "")}</td><td>${when}</td></tr>`;
+    rows.push(`<tr><td>${csvEscape(x.area || "")}</td><td>${csvEscape(x.topic || x.topicId || "")}</td><td>${csvEscape(x.mastery || "")}</td><td>${when}</td></tr>`);
   });
-  tbody.innerHTML = rows.join("");
+  const pct = (sum, cnt) => cnt ? Math.round(sum / cnt) : 0;
+  pctP.textContent = pct(phon, totP) + "%";
+  pctG.textContent = pct(gram, totG) + "%";
+  pctS.textContent = pct(speak, totS) + "%";
+  hist.innerHTML = rows.length ? rows.sort().reverse().slice(0, 15).join("") : `<tr><td colspan="4" class="muted">No entries</td></tr>`;
 }
 
-/* ========= Student View actions ========= */
-async function saveStudentViewTopic() {
+async function saveAllForStudent() {
   const sid = S.lastSelectedStudentId;
-  if (!sid) { toast("Pick a student first."); return; }
+  if (!sid) return toast("Pick a student first", "warn");
 
-  // Attendance
-  const pres = $("#btnStuPresent")?.classList.contains("active");
-  const abs  = $("#btnStuAbsent")?.classList.contains("active");
+  // 1) Attendance
+  const pres = $("#btnStuPresent").classList.contains("active");
+  const abs  = $("#btnStuAbsent").classList.contains("active");
   if (pres || abs) {
     await markAttendance(sid, pres ? "present" : "absent");
   }
 
-  // Topic progress quick save
-  const topic = $("#topicInputStu").value.trim();
-  const delta = Number($("#masteryDeltaStu").value || 0); // 0–25
-  if (topic) {
-    const topicId = topic.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
-    const ref = doc(db, "students", sid, "progress", topicId);
-    // Read previous mastery to bump
-    let prev = "emerging";
-    const snap = await getDoc(ref);
-    if (snap.exists()) prev = snap.data().mastery || prev;
-
-    // Simple bump map by delta (for demo)
-    const bands = ["not_started", "emerging", "developing", "proficient", "mastered"];
-    let idx = Math.max(0, bands.indexOf(prev));
-    if (delta >= 20) idx = Math.min(idx + 2, bands.length - 1);
-    else if (delta >= 10) idx = Math.min(idx + 1, bands.length - 1);
-    const mastery = bands[idx];
-
+  // 2) Curriculum
+  const cTopic = $("#curTopic").value.trim();
+  const cStatus = $("#curStatus").value;
+  const cNote = $("#curNote").value.trim();
+  if (cTopic && cStatus) {
+    const topicId = cTopic.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const ref = doc(db, "students", sid, "curriculum", topicId);
     await setDoc(ref, {
-      topicId, topic, area: "phonics", // default; adjust as needed
-      mastery, scoreBand: null, lastEvidence: "oral",
-      nextAction: "practice", teacherRemark: null,
+      topicId, status: cStatus, teacherNote: cNote || null,
       updatedBy: S.user.uid, updatedAt: serverTimestamp()
     }, { merge: true });
-
-    toast("Saved topic & mastery");
-    loadStudentDrawerData(sid);
   }
+
+  // 3) Topic Progress
+  const area = $("#progArea").value;
+  const topic = $("#progTopic").value.trim();
+  const subskill = $("#progSubskill").value.trim();
+  const mastery = $("#progMastery").value;
+  const scoreBand = $("#progScore").value;
+  const evidence = $("#progEvidence").value;
+  const nextAction = $("#progNext").value;
+  const remark = $("#progRemark").value.trim();
+
+  if (area && topic && mastery) {
+    const topicId = topic.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9-]/g, "");
+    const ref = doc(db, "students", sid, "progress", topicId);
+    await setDoc(ref, {
+      topicId, area, topic, subskill: subskill || null,
+      mastery, scoreBand: scoreBand || null,
+      lastEvidence: evidence || null, nextAction: nextAction || null,
+      teacherRemark: remark || null, updatedBy: S.user.uid, updatedAt: serverTimestamp()
+    }, { merge: true });
+  }
+
+  toast("Saved all updates", "success");
+  refreshStudentView();
 }
-
-async function saveStudentViewAll() {
-  const sid = S.lastSelectedStudentId;
-  if (!sid) { toast("Pick a student first."); return; }
-  await saveStudentViewTopic();
-}
-
-function refreshStudentView() {
-  const sid = S.lastSelectedStudentId;
-  if (!sid) return;
-  // Show simple percentages from progress docs (rough)
-  (async () => {
-    const pSnap = await getDocs(collection(db, "students", sid, "progress"));
-    let phon = 0, gram = 0, speak = 0, totP = 0, totG = 0, totS = 0;
-    pSnap.forEach(d => {
-      const x = d.data();
-      const sc = ({ not_started: 0, emerging: 25, developing: 50, proficient: 75, mastered: 100 })[x.mastery || "not_started"] || 0;
-      if (x.area === "phonics") { phon += sc; totP++; }
-      else if (x.area === "grammar") { gram += sc; totG++; }
-      else if (x.area === "speaking") { speak += sc; totS++; }
-    });
-    const pct = (sum, cnt) => cnt ? Math.round(sum / cnt) : 0;
-    $("#pPct").textContent = pct(phon, totP) + "%";
-    $("#gPct").textContent = pct(gram, totG) + "%";
-    $("#sPct").textContent = pct(speak, totS) + "%";
-
-    // History table
-    const rows = [];
-    pSnap.forEach(d => {
-      const x = d.data();
-      const when = x.updatedAt?.toDate?.() ? x.updatedAt.toDate().toLocaleString() : "—";
-      rows.push(`<tr><td>${csvEscape(x.area || "")}</td><td>${csvEscape(x.topic || x.topicId || "")}</td><td>${csvEscape(x.mastery || "")}</td><td>${when}</td></tr>`);
-    });
-    $("#studentHistory").innerHTML = rows.length ? rows.join("") : `<tr><td colspan="4" class="muted">No entries</td></tr>`;
-  })();
-}
-
-/* ========= Small UI helpers for Student View attendance buttons ========= */
-$("#btnStuPresent")?.addEventListener("click", (e) => {
-  $("#btnStuPresent").classList.add("active");
-  $("#btnStuAbsent").classList.remove("active");
-});
-$("#btnStuAbsent")?.addEventListener("click", (e) => {
-  $("#btnStuAbsent").classList.add("active");
-  $("#btnStuPresent").classList.remove("active");
-});
-
-/* ========= END ========= */
