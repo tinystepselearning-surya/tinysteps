@@ -10,8 +10,9 @@ const firebaseConfig = {
   authDomain: "tinystepselearning-surya.firebaseapp.com",
   projectId: "tinystepselearning-surya",
   storageBucket: "tinystepselearning-surya.appspot.com",
-  messagingSenderId: "<449171623883>",
-  appId: "<1:449171623883:web:2876854df8ec3f78b3704e>"
+  messagingSenderId: "449171623883",
+  appId: "1:449171623883:web:2876854df8ec3f78b3704e",
+  measurementId: "G-4TPT04CQRL"
 };
 
 // ---- 2) Init ----
