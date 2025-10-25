@@ -53,7 +53,8 @@ service cloud.firestore {
 
     // Username registry — server-only (via Cloud Functions). Keep locked.
     match /usernames/{uname} {
-      allow read, write: if isAdmin();
+      allow read: if true;
+      allow write: if isAdmin();
     }
 
     /* ======================== Users ======================== */
