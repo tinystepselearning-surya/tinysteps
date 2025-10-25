@@ -4,6 +4,7 @@
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": true,
     "trailingSlash": false,
+
     "rewrites": [
       { "source": "/login", "destination": "/login/index.html" },
       { "source": "/parent", "destination": "/roles/parent/glimpse.html" },
@@ -14,7 +15,30 @@
       { "source": "/", "destination": "/index.html" },
       { "source": "**", "destination": "/index.html" }
     ],
+
     "headers": [
+      /* ---------- Performance: long-cache immutable for static assets ---------- */
+      {
+        "source": "**/*.@(css|js|mjs)",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" },
+          { "key": "X-Content-Type-Options", "value": "nosniff" }
+        ]
+      },
+      {
+        "source": "**/*.@(png|jpg|jpeg|gif|svg|webp|ico)",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        ]
+      },
+      {
+        "source": "**/*.@(woff|woff2|ttf|otf)",
+        "headers": [
+          { "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }
+        ]
+      },
+
+      /* ---------- Security: Admin area ---------- */
       {
         "source": "/admin/**",
         "headers": [
@@ -24,10 +48,12 @@
           { "key": "Permissions-Policy", "value": "geolocation=(), microphone=(), camera=()" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.google-analytics.com https://www.gstatic.com/recaptcha/ https://www.recaptcha.net 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.gstatic.com https://www.gstatic.com/recaptcha/ https://www.google.com/recaptcha/ https://www.recaptcha.net/; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://www.gstatic.com https://www.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net https://recaptcha.google.com; frame-src https://www.google.com https://recaptcha.google.com/recaptcha/ https://www.gstatic.com https://www.google.com/recaptcha/; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
-          }
+            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/ https://www.recaptcha.net 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/ https://www.google.com/recaptcha/ https://www.recaptcha.net/; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://www.gstatic.com https://www.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net https://recaptcha.google.com; frame-src https://www.google.com https://recaptcha.google.com/recaptcha/ https://www.gstatic.com https://www.google.com/recaptcha/ https://www.recaptcha.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+          ]
         ]
       },
+
+      /* ---------- Security: Roles (parents/teachers/kids/RMs) ---------- */
       {
         "source": "/roles/**",
         "headers": [
@@ -36,11 +62,12 @@
           { "key": "X-Content-Type-Options", "value": "nosniff" },
           {
             "key": "Content-Security-Policy",
-            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/ https://www.recaptcha.net 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.gstatic.com https://www.gstatic.com/recaptcha/ https://www.google.com/recaptcha/ https://www.recaptcha.net/; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://www.gstatic.com https://www.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net https://recaptcha.google.com; frame-src https://www.google.com https://recaptcha.google.com/recaptcha/ https://www.gstatic.com https://www.google.com/recaptcha/; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
-          }
+            "value": "default-src 'self'; script-src 'self' https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/ https://www.recaptcha.net 'unsafe-inline' 'unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://www.gstatic.com https://www.google.com https://www.gstatic.com/recaptcha/ https://www.google.com/recaptcha/ https://www.recaptcha.net/; font-src 'self' data:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firebaseinstallations.googleapis.com https://firebaseappcheck.googleapis.com https://content-firebaseappcheck.googleapis.com https://www.googleapis.com https://asia-south1-tinystepselearning-surya.cloudfunctions.net https://www.gstatic.com https://www.google.com https://www.google.com/recaptcha/ https://www.recaptcha.net https://recaptcha.google.com; frame-src https://www.google.com https://recaptcha.google.com/recaptcha/ https://www.gstatic.com https://www.google.com/recaptcha/ https://www.recaptcha.net; frame-ancestors 'none'; base-uri 'self'; form-action 'self';"
+          ]
         ]
       }
     ],
+
     "redirects": [
       { "source": "/index.html", "destination": "/", "type": 301 }
     ]
