@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset
+  xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+  xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <!-- Home -->
+  <url>
+    <loc>https://tinystepslearning.com/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>1.00</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
+  <!-- Book a Trial -->
+  <url>
+    <loc>https://tinystepslearning.com/main/book-demo/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.90</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
+  <!-- Courses -->
+  <url>
+    <loc>https://tinystepslearning.com/main/courses/phonics/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.85</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://tinystepslearning.com/main/courses/grammar/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.85</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
+    <loc>https://tinystepslearning.com/main/courses/public-speaking/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.85</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Legal -->
+  <url>
+    <loc>https://tinystepslearning.com/privacy.html</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.5</priority>
+    <changefreq>yearly</changefreq>
+  </url>
+  <url>
+    <loc>https://tinystepslearning.com/terms.html</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.5</priority>
+    <changefreq>yearly</changefreq>
+  </url>
+</urlset>
