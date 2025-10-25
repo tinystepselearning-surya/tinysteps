@@ -56,6 +56,7 @@ body{
 }
 
 /* ================== Utilities ================== */
+[hidden]{display:none !important;}
 .muted{color:var(--muted)}
 .sr-only{position:absolute; width:1px; height:1px; margin:-1px; overflow:hidden; clip:rect(0 0 0 0); border:0;}
 .stack.sm>*+*{margin-top:8px}
@@ -97,25 +98,24 @@ body{
 }
 .tab.active{border-color:transparent; background:linear-gradient(135deg,var(--pastel-blue),var(--pastel-mint)); color:#111; font-weight:700}
 .panel{display:block}
-.panel[hidden]{display:none}
-.panel-head{
-  display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;
-}
-.panel-actions{display:flex; gap:8px; align-items:center}
 
 /* ================== Tables ================== */
 .table-card{padding:0}
-.table-wrap{width:100%; overflow:auto; border-radius:0 0 var(--radius) var(--radius)}
+.table-wrap{
+  width:100%; overflow:auto; border-radius:0 0 var(--radius) var(--radius);
+  -webkit-overflow-scrolling:touch;
+}
 .table{
   width:100%; border-collapse:separate; border-spacing:0;
 }
 .table thead th{
   position:sticky; top:0; background:var(--panel-2);
   text-align:left; font-size:12px; color:var(--muted);
-  border-bottom:1px solid var(--border); padding:10px 12px;
+  border-bottom:1px solid var(--border); padding:10px 12px; z-index:1;
 }
 .table tbody td{
   padding:12px; border-bottom:1px solid var(--border); font-size:14px; vertical-align:middle;
+  background:#fff;
 }
 .table tbody tr:hover{background:#fcfdff}
 .table-footer{
@@ -160,7 +160,7 @@ body{
 
 /* ================== Drawer (Student Detail) ================== */
 .drawer{
-  position:fixed; inset:0; display:none;
+  position:fixed; inset:0; display:none; z-index: 70;
 }
 .drawer[aria-hidden="false"]{display:block}
 .drawer-mask{
@@ -177,7 +177,6 @@ body{
 }
 .drawer-body{padding:16px; overflow:auto}
 .subpanel{display:block}
-.subpanel[hidden]{display:none}
 
 /* Progress / Curriculum list rows */
 .progress-item, .curriculum-item{
@@ -235,17 +234,20 @@ body{
 /* ================== Modal (Assignment) ================== */
 .modal{
   border:none; padding:0; width:100%; max-width:760px;
-  background:transparent;
+  background:transparent; z-index: 80;
 }
+/* dialog fallback (Safari/older): hide when not open */
+.modal:not([open]){display:none}
 .modal::backdrop{background:rgba(17,24,39,.35)}
 .modal-panel{
   background:var(--panel); border:1px solid var(--border); border-radius: var(--radius);
   box-shadow: var(--shadow-2); padding:0; width:100%;
 }
 .modal-head, .modal-foot{
-  padding:14px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center;
+  padding:14px 16px; display:flex; justify-content:space-between; align-items:center;
 }
-.modal-foot{border-top:1px solid var(--border); border-bottom:none}
+.modal-head{border-bottom:1px solid var(--border)}
+.modal-foot{border-top:1px solid var(--border)}
 .modal-body{padding:16px}
 .grid-2{align-items:start}
 @media (max-width:720px){
@@ -257,12 +259,15 @@ body{
   background:#fff; border:1px solid var(--border); border-radius:10px; padding:10px 12px;
   outline:none; box-shadow:none; transition: box-shadow .15s ease, border-color .15s ease;
 }
+.select[multiple]{min-height: 120px}
 .input:focus, .select:focus{border-color:var(--pastel-blue); box-shadow:0 0 0 4px var(--ring)}
 .btn{
   --btn-bg: linear-gradient(135deg,var(--pastel-blue),var(--pastel-mint));
   border:none; background:var(--btn-bg); color:#111; padding:10px 14px; border-radius:12px; font-weight:700; cursor:pointer;
-  box-shadow: var(--shadow-1);
+  box-shadow: var(--shadow-1); transition: filter .15s ease, transform .15s ease;
 }
+.btn:hover{filter:brightness(1.03); transform:translateY(-1px)}
+.btn:disabled{opacity:.6; cursor:not-allowed}
 .btn.ghost{
   background:var(--panel-2); border:1px solid var(--border); box-shadow:none; color:var(--text);
 }
@@ -283,4 +288,10 @@ body{
 .chips{display:flex; gap:6px; flex-wrap:wrap}
 .chip{
   font-size:11px; padding:4px 8px; border-radius:999px; background:#f0f3ff; border:1px solid var(--border);
+}
+
+/* ================== A11y / Motion ================== */
+:focus-visible{outline:3px solid var(--pastel-blue); outline-offset:2px}
+@media (prefers-reduced-motion: reduce){
+  *{transition:none !important; animation:none !important}
 }
