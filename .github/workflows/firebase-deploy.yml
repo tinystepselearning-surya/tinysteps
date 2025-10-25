@@ -4,6 +4,13 @@ on:
   push:
     branches: [ main ]
 
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -19,11 +26,14 @@ jobs:
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
 
+      - name: 🛠️ Install gcloud CLI
+        uses: google-github-actions/setup-gcloud@v2
+
       - name: 👤 Who am I? (debug)
         run: |
           echo "== gcloud version =="
           gcloud --version
-          echo "== Active account (must be your service account) =="
+          echo "== Active account (must be service account) =="
           gcloud auth list --filter=status:ACTIVE --format='value(account)'
           echo "== Active project (must be tinystepselearning-surya) =="
           gcloud config get-value project
@@ -32,6 +42,8 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: npm
+          cache-dependency-path: functions/package-lock.json
 
       - name: 🔧 Install Firebase CLI
         run: npm i -g firebase-tools
@@ -52,14 +64,11 @@ jobs:
         working-directory: functions
         run: |
           if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-            echo "Using npm ci (lockfile found)"
             npm ci --no-audit --no-fund
           else
-            echo "No lockfile found → using npm install"
             npm install --no-audit --no-fund
           fi
 
-      # 👇 NEW: build step so TypeScript -> lib/index.js exists
       - name: 🏗️ Build Functions (TypeScript → lib/)
         if: ${{ hashFiles('functions/tsconfig.json') != '' }}
         working-directory: functions
@@ -67,11 +76,15 @@ jobs:
           npm run build
           echo "Built files in functions/lib:"
           ls -la lib || true
-          # fail early if main output missing
           test -f lib/index.js || (echo "❌ Missing functions/lib/index.js — build failed" && exit 1)
 
-      - name: 🔥 Deploy Hosting + Functions + Firestore rules
+      - name: 🔥 Deploy Hosting + Functions + Firestore (rules & indexes)
+        env:
+          CI: true
         run: |
           firebase --version
-          firebase deploy --only hosting,functions,firestore:rules \
-            --project tinystepselearning-surya --non-interactive --force
+          firebase deploy \
+            --only hosting,functions,firestore:rules,firestore:indexes \
+            --project tinystepselearning-surya \
+            --non-interactive --force \
+            --message "CI deploy ${GITHUB_SHA}"
