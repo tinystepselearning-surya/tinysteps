@@ -40,6 +40,17 @@ const toYyyymmdd = (date=new Date()) => {
 };
 const ellipsize = (str, n=42) => (str?.length>n ? str.slice(0, n-1)+"…" : (str||""));
 
+// ========== State ==========
+const state = {
+  user: null,
+  role: "rm",
+  filters: { teachers: new Set(), status: "active", area: "all", from: null, to: null, search: "" },
+  pagination: { assignmentsPage: 1, pageSize: 20, rows: [] },
+  currentTicketId: null,
+  currentStudentId: null,
+  students: []
+};
+
 // ========== Auth Guard (RM/Admin only; no premature redirect) ==========
 $("#signOutBtn")?.addEventListener("click", () => signOut(auth));
 
@@ -63,43 +74,88 @@ async function resolveUserRole(user) {
 
 /** Show sign-in UI instead of kicking back to home */
 function showNeedsAuth() {
-  location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
+  location.replace("/roles/login.html?role=rm&next=%2Froles%2Frm%2F");
 }
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) { showNeedsAuth(); return; }
+async function waitForAuthReady(instance) {
+  if (typeof instance?.authStateReady === "function") {
+    try {
+      await instance.authStateReady();
+      return;
+    } catch (err) {
+      console.warn("authStateReady failed:", err?.message || err);
+    }
+  }
+
+  await new Promise((resolve) => {
+    const unsubscribe = onAuthStateChanged(instance, () => {
+      unsubscribe();
+      resolve();
+    });
+  });
+}
+
+let uiInitialized = false;
+let currentAuthedUid = null;
+let authQueue = Promise.resolve();
+
+function queueAuthProcessing(user) {
+  authQueue = authQueue.then(() => processAuthState(user)).catch((err) => {
+    console.error("Auth guard processing failed:", err);
+  });
+}
+
+async function processAuthState(user) {
+  if (!user) {
+    currentAuthedUid = null;
+    uiInitialized = false;
+    document.body.classList.remove("ready");
+    showNeedsAuth();
+    return;
+  }
+
+  if (uiInitialized && currentAuthedUid === user.uid) {
+    return;
+  }
 
   try {
     const role = await resolveUserRole(user);
 
     if (role !== "rm" && role !== "admin") {
-      // Now we KNOW they're not allowed; only then redirect
       alert("Access denied. This page is for Relationship Managers.");
       await signOut(auth);
-      location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
+      showNeedsAuth();
       return;
     }
 
-    // OK
-    initUI(user, role);
+    currentAuthedUid = user.uid;
+    state.user = user;
+    state.role = role;
+
+    if (!uiInitialized) {
+      initUI(user, role);
+      uiInitialized = true;
+    } else {
+      document.body.classList.add("ready");
+      try {
+        await refreshPortalData();
+      } catch (err) {
+        console.error("RM portal data refresh failed:", err);
+      }
+    }
   } catch (e) {
     console.error("Auth guard error:", e);
     alert("Authentication error. Please sign in again.");
     await signOut(auth);
-    location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
+    showNeedsAuth();
   }
-});
+}
 
-// ========== State ==========
-const state = {
-  user: null,
-  role: "rm",
-  filters: { teachers: new Set(), status: "active", area: "all", from: null, to: null, search: "" },
-  pagination: { assignmentsPage: 1, pageSize: 20, rows: [] },
-  currentTicketId: null,
-  currentStudentId: null,
-  students: []
-};
+(async () => {
+  await waitForAuthReady(auth);
+  await processAuthState(auth.currentUser);
+  onAuthStateChanged(auth, (user) => queueAuthProcessing(user));
+})();
 
 // ========== UI Init ==========
 function initUI(user, role) {
@@ -120,13 +176,17 @@ function initUI(user, role) {
     renderStudentsGrid();
   });
 
-  Promise.all([
+  refreshPortalData().catch(console.error);
+}
+
+function refreshPortalData() {
+  return Promise.all([
     loadTeachersForFilters(),
     loadAssignments(),
     loadTodayKpis(),
     loadStudentsSummaries(),
     loadTicketsInbox()
-  ]).catch(console.error);
+  ]);
 }
 
 // ========== Tabs ==========
