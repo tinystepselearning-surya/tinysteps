@@ -222,14 +222,87 @@
             </header>
 
             <section class="drawer-body">
-              <div id="studentDetailSummary" class="stack md">
-                <!-- JS injects mastery %, last topics, evidence -->
-              </div>
+              <form id="studentPlanForm" class="stack lg" novalidate>
+                <div id="studentDetailSummary" class="stack lg">
+                  <article class="card relationships-card">
+                    <header class="card-head">
+                      <div>
+                        <h4 class="card-title">Relationships</h4>
+                        <p id="studentMappingMeta" class="muted">Loading…</p>
+                      </div>
+                      <span id="studentIdBadge" class="badge">—</span>
+                    </header>
+                    <div class="stack md">
+                      <div>
+                        <div class="label muted">Parent(s)</div>
+                        <div id="studentParentList" class="chips muted">Loading…</div>
+                      </div>
+                      <div class="stack sm">
+                        <label class="label" for="studentTeacherSelect">Teacher</label>
+                        <select id="studentTeacherSelect" class="select">
+                          <option value="">Select teacher</option>
+                        </select>
+                        <p id="studentTeacherStatus" class="muted"></p>
+                      </div>
+                      <div>
+                        <div class="label muted">Enrollments</div>
+                        <div id="studentEnrollmentList" class="chips muted">Loading…</div>
+                      </div>
+                    </div>
+                  </article>
+
+                  <article class="card" id="studentCoursesCard">
+                    <header class="card-head">
+                      <div>
+                        <h4 class="card-title">Courses &amp; Tracks</h4>
+                        <p class="muted">Toggle tracks to manage enrollments. Paused tracks remain visible to parents.</p>
+                      </div>
+                    </header>
+                    <div id="courseTrackContainer" class="course-grid"></div>
+                  </article>
+
+                  <article class="card" id="studentProgressCard">
+                    <header class="card-head">
+                      <div>
+                        <h4 class="card-title">Progress snapshot</h4>
+                        <p id="studentProgressMeta" class="muted">Pulling latest progress…</p>
+                      </div>
+                    </header>
+                    <div id="studentProgressCards" class="progress-grid"></div>
+                  </article>
+
+                  <article class="card" id="studentSubscriptionCard">
+                    <header class="card-head">
+                      <h4 class="card-title">Subscription</h4>
+                    </header>
+                    <div class="stack md">
+                      <div class="field">
+                        <label class="label" for="subscriptionPlan">Plan</label>
+                        <input id="subscriptionPlan" class="input" type="text" placeholder="Optional plan name" />
+                      </div>
+                      <div class="field">
+                        <label class="label" for="subscriptionExpiry">Expiry date</label>
+                        <input id="subscriptionExpiry" class="input" type="date" />
+                      </div>
+                      <div class="checkbox-group">
+                        <label class="checkbox">
+                          <input type="checkbox" id="subscriptionFlagPlan" />
+                          <span>Show plan on parent dashboard</span>
+                        </label>
+                        <label class="checkbox">
+                          <input type="checkbox" id="subscriptionFlagExpiry" />
+                          <span>Show expiry on parent dashboard</span>
+                        </label>
+                      </div>
+                    </div>
+                  </article>
+                </div>
+              </form>
 
               <div class="tabs sm" role="tablist" aria-label="Student details">
-                <button class="tab sm active" role="tab" aria-selected="true" aria-controls="sd-progress" id="sd-tab-progress">Progress</button>
-                <button class="tab sm" role="tab" aria-selected="false" aria-controls="sd-curriculum" id="sd-tab-curriculum">Curriculum</button>
-                <button class="tab sm" role="tab" aria-selected="false" aria-controls="sd-attendance" id="sd-tab-attendance">Attendance</button>
+                <button class="tab sm active" type="button" role="tab" aria-selected="true" aria-controls="sd-progress" id="sd-tab-progress">Progress</button>
+                <button class="tab sm" type="button" role="tab" aria-selected="false" aria-controls="sd-curriculum" id="sd-tab-curriculum">Curriculum</button>
+                <button class="tab sm" type="button" role="tab" aria-selected="false" aria-controls="sd-attendance" id="sd-tab-attendance">Attendance</button>
               </div>
 
               <section id="sd-progress" class="subpanel active" role="tabpanel" aria-labelledby="sd-tab-progress">
@@ -251,6 +324,11 @@
                 </div>
               </section>
             </section>
+
+            <footer class="drawer-foot">
+              <p id="studentSaveStatus" class="save-status muted"></p>
+              <button type="submit" form="studentPlanForm" class="btn" id="studentSaveBtn">Save changes</button>
+            </footer>
           </div>
           <div class="drawer-mask" id="studentDrawerMask" tabindex="-1"></div>
         </aside>
