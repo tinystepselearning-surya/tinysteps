@@ -7,12 +7,28 @@
 
     "rewrites": [
       { "source": "/login", "destination": "/login/index.html" },
+      { "source": "/login/**", "destination": "/login/index.html" },
+
       { "source": "/parent", "destination": "/roles/parent/glimpse.html" },
+
       { "source": "/parents", "destination": "/roles/parent/index.html" },
+      { "source": "/parents/**", "destination": "/roles/parent/index.html" },
+
+      { "source": "/roles/parent", "destination": "/roles/parent/index.html" },
+      { "source": "/roles/parent/**", "destination": "/roles/parent/index.html" },
+
       { "source": "/roles/teacher", "destination": "/roles/teacher/index.html" },
-      { "source": "/roles/kid", "destination": "/roles/kid/index.html" },
+      { "source": "/roles/teacher/**", "destination": "/roles/teacher/index.html" },
+
       { "source": "/roles/rm", "destination": "/roles/rm/index.html" },
+      { "source": "/roles/rm/**", "destination": "/roles/rm/index.html" },
+
+      { "source": "/roles/kid", "destination": "/roles/kid/index.html" },
+      { "source": "/roles/kid/**", "destination": "/roles/kid/index.html" },
+
       { "source": "/admin", "destination": "/admin/index.html" },
+      { "source": "/admin/**", "destination": "/admin/index.html" },
+
       { "source": "/", "destination": "/index.html" },
       { "source": "**", "destination": "/index.html" }
     ],
