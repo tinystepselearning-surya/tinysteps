@@ -3,7 +3,10 @@ import { signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth
 import { mountRoleGuard } from "/shared/guard.js";
 
 const $ = (s, r=document)=>r.querySelector(s);
-$('#signOutBtn')?.addEventListener('click', async ()=> { await signOut(auth); location.href="/admin/login.html"; });
+$('#signOutBtn')?.addEventListener('click', async ()=> {
+  await signOut(auth);
+  location.href = "/roles/login.html?role=kid&next=%2Froles%2Fkid%2F";
+});
 
 const welcome = $('#welcome');
 const gamesList = $('#gamesList');
@@ -18,6 +21,8 @@ mountRoleGuard({
     setList(gamesList, ["Balloon Pop 🎈", "Treasure Hunt 🏴‍☠️", "Sound Match 🎧"]);
     badge.textContent = "Sunshine Starter ☀️";
   },
-  onBlocked: () => { location.href="/admin/login.html"; }
+  onBlocked: () => {
+    location.href = "/roles/login.html?role=kid&next=%2Froles%2Fkid%2F";
+  }
 });
 

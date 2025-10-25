@@ -77,7 +77,7 @@ const S = {
 /* ========= Init ========= */
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
-    location.href = "/auth.html?next=/roles/teacher/index.html";
+    location.href = "/roles/login.html?role=teacher&next=%2Froles%2Fteacher%2F";
     return;
   }
   S.user = user;
@@ -86,7 +86,8 @@ onAuthStateChanged(auth, async (user) => {
   S.isAdmin = S.claims.role === "admin";
   S.isTeacher = S.isAdmin || S.claims.role === "teacher";
   if (!S.isTeacher) {
-    location.href = "/403.html";
+    await signOut(auth);
+    location.href = "/roles/login.html?role=teacher&next=%2Froles%2Fteacher%2F";
     return;
   }
 

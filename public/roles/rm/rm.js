@@ -63,9 +63,7 @@ async function resolveUserRole(user) {
 
 /** Show sign-in UI instead of kicking back to home */
 function showNeedsAuth() {
-  document.body.classList.add("needs-auth"); // style via CSS to show a “Please sign in” panel
-  // If you prefer redirect to your login:
-  // location.href = "/login/";
+  location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
 }
 
 onAuthStateChanged(auth, async (user) => {
@@ -78,7 +76,7 @@ onAuthStateChanged(auth, async (user) => {
       // Now we KNOW they're not allowed; only then redirect
       alert("Access denied. This page is for Relationship Managers.");
       await signOut(auth);
-      location.href = "/"; // or "/login/"
+      location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
       return;
     }
 
@@ -88,7 +86,7 @@ onAuthStateChanged(auth, async (user) => {
     console.error("Auth guard error:", e);
     alert("Authentication error. Please sign in again.");
     await signOut(auth);
-    location.href = "/"; // or "/login/"
+    location.href = "/roles/login.html?role=rm&next=%2Froles%2Frm%2F";
   }
 });
 

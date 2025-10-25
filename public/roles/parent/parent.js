@@ -407,8 +407,7 @@ addBtn?.addEventListener("click", async ()=>{
 
 signOutBtn?.addEventListener("click", async ()=>{
   await signOut(auth);
-  // NOTE: Ensure your hosting rewrite matches this route. If you use /parents, change below to "/parents".
-  window.location.assign("/parent/"); // back to glimpse
+  window.location.assign("/roles/login.html?role=parent&next=%2Froles%2Fparent%2F");
 });
 
 // --- Guard & bootstrap ---
@@ -418,8 +417,11 @@ mountRoleGuard({
     if (welcomeEl) welcomeEl.textContent = "Loading your child’s dashboard…";
     await refreshKidsAndLoadFirst(user.uid);
   },
-  onBlocked: () => {
-    // If not a parent yet, go to glimpse page
-    window.location.assign("/parent/");
+  onBlocked: (reason) => {
+    if (reason === "unauthenticated") {
+      window.location.assign("/roles/login.html?role=parent&next=%2Froles%2Fparent%2F");
+    } else {
+      window.location.assign("/parent/");
+    }
   }
 });
