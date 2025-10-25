@@ -75,25 +75,6 @@ function errMsg(err){
   return err?.message || err?.code || err?.details || "Failed";
 }
 
-const USERNAME_SUFFIX = "@Tinysteps";
-const USERNAME_SUFFIX_LC = USERNAME_SUFFIX.toLowerCase();
-
-function formatUsernameInput(raw){
-  const value = String(raw ?? "").trim();
-  if (!value) return null;
-  const lower = value.toLowerCase();
-  let base = lower;
-  const at = lower.indexOf("@");
-  if (at >= 0) {
-    base = lower.slice(0, at);
-  }
-  if (base.endsWith(USERNAME_SUFFIX_LC)) {
-    base = base.slice(0, -USERNAME_SUFFIX_LC.length);
-  }
-  if (!base) return null;
-  return `${base}${USERNAME_SUFFIX}`;
-}
-
 // Optional: light mode
 const root = document.documentElement;
 const darkToggle = $('#darkToggle');
@@ -150,7 +131,7 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     role:        (f.role?.value || 'parent'),
     phone:       (f.phone?.value || '').trim(),
     dob:         f.dob?.value || '',
-    username:    formatUsernameInput(f.username?.value)      // ✅ keep comma above (after dob)
+    username:    (f.username?.value || '').trim() || null   // ✅ keep comma above (after dob)
   };
 
   setText($('#createStatus'), 'Creating…');
@@ -206,7 +187,7 @@ function renderTable(list){
   if (!tbody) return;
   tbody.innerHTML = '';
   if (!filtered.length){
-    tbody.innerHTML = '<tr><td colspan="8" class="muted">No users</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="7" class="muted">No users</td></tr>';
     return;
   }
 
