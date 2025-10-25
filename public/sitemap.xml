@@ -18,6 +18,14 @@
     <changefreq>weekly</changefreq>
   </url>
 
+  <!-- Parents Landing -->
+  <url>
+    <loc>https://tinystepslearning.com/main/parents/</loc>
+    <lastmod>2025-10-25</lastmod>
+    <priority>0.90</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
   <!-- Courses -->
   <url>
     <loc>https://tinystepslearning.com/main/courses/phonics/</loc>
