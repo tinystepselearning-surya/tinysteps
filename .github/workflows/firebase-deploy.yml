@@ -11,6 +11,7 @@ on:
       - 'firestore.indexes.json'
       - 'storage.rules'
       - '.github/workflows/firebase-deploy.yml'
+  workflow_dispatch: {}
 
 permissions:
   contents: read
@@ -44,11 +45,33 @@ jobs:
               - 'firestore.indexes.json'
               - 'storage.rules'
 
+      - name: 🧾 Plan
+        run: |
+          echo "Hosting changed:  ${{ steps.changes.outputs.hosting }}"
+          echo "Functions changed: ${{ steps.changes.outputs.functions }}"
+          echo "Rules changed:     ${{ steps.changes.outputs.rules }}"
+
+      - name: 🛑 Nothing to deploy?
+        if: >
+          steps.changes.outputs.hosting != 'true' &&
+          steps.changes.outputs.functions != 'true' &&
+          steps.changes.outputs.rules != 'true'
+        run: |
+          echo "No changes detected in hosting/functions/rules. Skipping deploy."
+          exit 0
+
       - name: 🔐 Auth to Google Cloud
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
+
+      # (Optional) Cache speeds up repeated installs of Firebase CLI
+      - name: ♻️ Cache Firebase CLI
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/firebase
+          key: ${{ runner.os }}-firebase-cli
 
       - name: 🧰 Install Firebase CLI
         run: |
