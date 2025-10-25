@@ -5,6 +5,7 @@
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
+import { initProfileMenu } from "/shared/profile-menu.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, serverTimestamp,
   collection, collectionGroup, getDocs, addDoc, query, where, orderBy, limit
@@ -52,7 +53,6 @@ const state = {
 };
 
 // ========== Auth Guard (RM/Admin only; no premature redirect) ==========
-$("#signOutBtn")?.addEventListener("click", () => signOut(auth));
 
 /** Get role from custom claims; if missing, fall back to Firestore users/{uid}.role */
 async function resolveUserRole(user) {
@@ -98,6 +98,7 @@ async function waitForAuthReady(instance) {
 let uiInitialized = false;
 let currentAuthedUid = null;
 let authQueue = Promise.resolve();
+let profileMenuHandle = null;
 
 function queueAuthProcessing(user) {
   authQueue = authQueue.then(() => processAuthState(user)).catch((err) => {
@@ -162,6 +163,27 @@ function initUI(user, role) {
   state.user = user;
   state.role = role;
   document.body.classList.add("ready"); // hide any “please sign in” state
+
+  const roleLabel = role === "admin" ? "Admin" : "Relationship Manager";
+  if (!profileMenuHandle) {
+    profileMenuHandle = initProfileMenu({
+      menuSelector: "#profileMenu",
+      triggerSelector: "#profileTrigger",
+      dropdownSelector: "#profileDropdown",
+      avatarSelector: "#profileAvatar",
+      nameSelector: "#profileName",
+      displaySelector: "#profileDisplay",
+      emailSelector: "#profileEmail",
+      roleSelector: "#profileRole",
+      signOutSelector: "#signOutBtn",
+      user,
+      roleLabel,
+      fallbackName: roleLabel,
+      onSignOut: () => signOut(auth)
+    });
+  } else {
+    profileMenuHandle.updateUser(user, { roleLabel, fallbackName: roleLabel });
+  }
 
   setupTabs();
   setupFilters();

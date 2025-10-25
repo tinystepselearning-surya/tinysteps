@@ -5,6 +5,7 @@
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
+import { initProfileMenu } from "/shared/profile-menu.js";
 import {
   getFirestore, collection, query, where, getDocs, doc, getDoc, setDoc,
   addDoc, serverTimestamp, orderBy, limit
@@ -74,6 +75,8 @@ const S = {
   attendanceToday: {},       // { [studentId]: "present"|"absent" }
 };
 
+let profileMenuHandle = null;
+
 /* ========= Init ========= */
 onAuthStateChanged(auth, async (user) => {
   if (!user) {
@@ -96,6 +99,27 @@ onAuthStateChanged(auth, async (user) => {
   $("#welcome").textContent = `Signed in as ${user.email || "user"} • ${S.isAdmin ? "Admin" : "Teacher"}`;
   $("#todayLabel").textContent = humanDate(S.date);
 
+  const roleLabel = S.isAdmin ? "Admin" : "Teacher";
+  if (!profileMenuHandle) {
+    profileMenuHandle = initProfileMenu({
+      menuSelector: "#profileMenu",
+      triggerSelector: "#profileTrigger",
+      dropdownSelector: "#profileDropdown",
+      avatarSelector: "#profileAvatar",
+      nameSelector: "#profileName",
+      displaySelector: "#profileDisplay",
+      emailSelector: "#profileEmail",
+      roleSelector: "#profileRole",
+      signOutSelector: "#signOutBtn",
+      user,
+      roleLabel,
+      fallbackName: roleLabel,
+      onSignOut: () => signOut(auth)
+    });
+  } else {
+    profileMenuHandle.updateUser(user, { roleLabel, fallbackName: roleLabel });
+  }
+
   wireStaticUI();
   await loadStudents();
   buildClassChips();
@@ -112,9 +136,6 @@ onAuthStateChanged(auth, async (user) => {
 
 /* ========= UI wiring ========= */
 function wireStaticUI() {
-  // Sign out
-  $("#signOutBtn")?.addEventListener("click", () => signOut(auth));
-
   // Search quick-focus
   document.addEventListener("keydown", (e) => {
     if (e.key === "/" && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "")) {

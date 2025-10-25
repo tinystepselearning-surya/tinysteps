@@ -1,6 +1,7 @@
 // --- Imports (same as your original) ---
 import { app, auth } from "/shared/firebase-init.js";
 import { mountRoleGuard } from "/shared/guard.js";
+import { initProfileMenu } from "/shared/profile-menu.js";
 import {
   getFunctions, httpsCallable
 } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
@@ -21,7 +22,6 @@ const db       = getFirestore(app);
 // --- DOM refs ---
 const kidsSelect   = document.getElementById("kidsSelect");
 const addBtn       = document.getElementById("addKidBtn");
-const signOutBtn   = document.getElementById("signOutBtn");
 
 const kidNameEl    = document.getElementById("kidName");
 const kidAvatarEl  = document.getElementById("kidAvatar");
@@ -47,6 +47,7 @@ if (kidAvatarEl) {
 
 // --- Charts (will be created/destroyed per kid) ---
 let chartPhonics, chartGrammar, chartSpeaking;
+let profileMenuHandle = null;
 
 // --- Live listeners cleanup ---
 let unsubscribers = [];
@@ -405,15 +406,35 @@ addBtn?.addEventListener("click", async ()=>{
   await refreshKidsAndLoadFirst(parentUid);
 });
 
-signOutBtn?.addEventListener("click", async ()=>{
+const handleSignOut = async () => {
   await signOut(auth);
   window.location.assign("/roles/login.html?role=parent&next=%2Froles%2Fparent%2F");
-});
+};
 
 // --- Guard & bootstrap ---
 mountRoleGuard({
   allow: ["parent","admin"],
   onReady: async ({ user }) => {
+    if (!profileMenuHandle) {
+      profileMenuHandle = initProfileMenu({
+        menuSelector: "#profileMenu",
+        triggerSelector: "#profileTrigger",
+        dropdownSelector: "#profileDropdown",
+        avatarSelector: "#profileAvatar",
+        nameSelector: "#profileName",
+        displaySelector: "#profileDisplay",
+        emailSelector: "#profileEmail",
+        roleSelector: "#profileRole",
+        signOutSelector: "#signOutBtn",
+        user,
+        roleLabel: "Parent",
+        fallbackName: "Parent",
+        onSignOut: handleSignOut
+      });
+    } else {
+      profileMenuHandle.updateUser(user, { roleLabel: "Parent", fallbackName: "Parent" });
+    }
+
     if (welcomeEl) welcomeEl.textContent = "Loading your child’s dashboard…";
     await refreshKidsAndLoadFirst(user.uid);
   },
