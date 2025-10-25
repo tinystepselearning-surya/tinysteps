@@ -39,7 +39,7 @@ service cloud.firestore {
 
     /* ======================== Public / Shared ======================== */
 
-    // Glimpse samples — keep public (or switch to isSignedIn())
+    // Glimpse samples — public read (set to isSignedIn() if needed)
     match /samples/{doc=**} {
       allow read:  if true;
       allow write: if false;
@@ -59,10 +59,10 @@ service cloud.firestore {
     /* ======================== Users ======================== */
     match /users/{uid} {
       // Users can read their own profile; admins can read anyone.
-      allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
 
       // Only admin writes user profiles (created/updated via Functions).
-      allow write: if isAdmin();
+      allow create, update, delete: if isAdmin();
     }
 
     /* ======================== Families (parent-managed kid cards) ======================== */
@@ -70,17 +70,18 @@ service cloud.firestore {
     match /families/{parentUid} {
       // Parent can see their own subtree; admin can see all.
       allow read:  if isAdmin() || isParentUid(parentUid);
-      // Parents update via callable; keep writes admin-only to avoid client tampering.
-      allow write: if isAdmin();
+
+      // Parents update via callable on the backend; lock client writes to admin.
+      allow create, update, delete: if isAdmin();
 
       match /kids/{kidId} {
         allow read:  if isAdmin() || isParentUid(parentUid);
-        allow write: if isAdmin();
+        allow create, update, delete: if isAdmin();
 
         // Any nested items under a kid (if you add later)
         match /{sub=**}/{doc} {
           allow read:  if isAdmin() || isParentUid(parentUid);
-          allow write: if isAdmin();
+          allow create, update, delete: if isAdmin();
         }
       }
     }
@@ -92,67 +93,79 @@ service cloud.firestore {
       allow read: if isAdmin()
                    || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
-      // Write: admin or assigned teacher (teachers update progress, attendance, curriculum)
-      allow write: if isAdmin()
-                    || (isTeacher() && teacherOf(studentId));
+      // Create/Delete: only admin (teachers update subdocs like attendance/progress)
+      allow create, delete: if isAdmin();
+
+      // Update: admin or the assigned teacher (e.g., to patch top-level fields if you ever expose any)
+      allow update: if isAdmin() || (isTeacher() && teacherOf(studentId));
 
       // Links (assignment doc)
       match /links/{docId} {
         // Read for assigned roles; write only admin
         allow read:  if isAdmin()
                       || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
-        allow write: if isAdmin();
+        allow create, update, delete: if isAdmin();
       }
 
       // Attendance subcollection
       match /attendance/{yyyymmdd} {
-        allow read:  if isAdmin()
-                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
-        allow write: if isAdmin()
-                      || (isTeacher() && teacherOf(studentId));
+        // Everyone assigned can read
+        allow read: if isAdmin()
+                     || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
-        // Optional field sanity: present bool, markedBy uid, markedAt timestamp
-        allow create, update: if request.resource.data.keys().hasAll(['present'])
-                               && request.resource.data.present is bool;
+        // Create/Update: admin or assigned teacher; enforce minimal schema
+        function attendanceValid() {
+          return request.resource.data.keys().hasAll(['present'])
+                 && request.resource.data.present is bool;
+        }
+        allow create, update: if attendanceValid()
+                               && (isAdmin() || (isTeacher() && teacherOf(studentId)));
+
+        // Delete: admin only
+        allow delete: if isAdmin();
       }
 
       // Curriculum status per topic
       match /curriculum/{topicId} {
-        allow read:  if isAdmin()
-                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
-        allow write: if isAdmin()
-                      || (isTeacher() && teacherOf(studentId));
+        allow read: if isAdmin()
+                     || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
-        // status in allowed set (not_started/in_progress/completed)
         function validStatus() {
           return request.resource.data.status in ['not_started','in_progress','completed'];
         }
-        allow create, update: if validStatus();
+
+        // Create/Update must include a valid status; admin or assigned teacher
+        allow create, update: if validStatus()
+                               && (isAdmin() || (isTeacher() && teacherOf(studentId)));
+
+        // Delete: admin only
+        allow delete: if isAdmin();
       }
 
       // Topic-wise progress (phonics/grammar/speaking)
       match /progress/{topicId} {
-        allow read:  if isAdmin()
-                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
-        allow write: if isAdmin()
-                      || (isTeacher() && teacherOf(studentId));
+        allow read: if isAdmin()
+                     || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
-        // Basic guards (optional but helpful)
         function validMastery() {
           return request.resource.data.mastery in ['not_started','emerging','developing','proficient','mastered'];
         }
         function validScoreBand() {
           return request.resource.data.scoreBand in ['0-20','21-40','41-60','61-80','81-100'];
         }
+        // area/subskill optional in rules; validate bands when provided
         allow create, update: if (request.resource.data.mastery == null || validMastery())
-                               && (request.resource.data.scoreBand == null || validScoreBand());
+                               && (request.resource.data.scoreBand == null || validScoreBand())
+                               && (isAdmin() || (isTeacher() && teacherOf(studentId)));
+
+        allow delete: if isAdmin();
       }
 
       // Summary doc (aggregated by backend)
       match /summary/{docId} {
         allow read:  if isAdmin()
                       || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
-        allow write: if isAdmin(); // aggregation writes via Functions
+        allow create, update, delete: if isAdmin(); // aggregation writes via backend only
       }
     }
 
@@ -160,16 +173,16 @@ service cloud.firestore {
     // Parents mirror: parents/{parentUid}/children/{studentId}
     match /parents/{parentUid} {
       match /children/{studentId} {
-        allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == parentUid);
-        allow write: if isAdmin(); // set/clear by backend only
+        allow read:   if isAdmin() || (isSignedIn() && request.auth.uid == parentUid);
+        allow create, update, delete: if isAdmin(); // set/clear by backend only
       }
     }
 
     // Teachers mirror: teachers/{teacherUid}/students/{studentId}
     match /teachers/{teacherUid} {
       match /students/{studentId} {
-        allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == teacherUid);
-        allow write: if isAdmin(); // set/clear by backend only
+        allow read:   if isAdmin() || (isSignedIn() && request.auth.uid == teacherUid);
+        allow create, update, delete: if isAdmin(); // set/clear by backend only
       }
     }
 
