@@ -97,13 +97,18 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
   const safeRole = ensureRole(role);
   const normalizedUsername = validateUsername(username);
   const emailLc = normalizeEmail(email);
-  const safeName = typeof displayName === "string" ? displayName.trim() : undefined;
 
   // If username provided, do atomic reservation + create in a transaction.
   const newUser = await (async () => {
     if (!normalizedUsername) {
       try {
-        return await admin.auth().createUser({ email, password, displayName: safeName });
+        // Build CreateRequest without undefined fields (exactOptionalPropertyTypes)
+        const createReq: admin.auth.CreateRequest = { email, password };
+        if (typeof displayName !== "undefined") {
+          const trimmed = typeof displayName === "string" ? displayName.trim() : "";
+          createReq.displayName = trimmed ? trimmed : null; // string|null
+        }
+        return await admin.auth().createUser(createReq);
       } catch (e: any) {
         if (e?.code === "auth/email-already-exists") {
           throw new HttpsError("already-exists", "Email already in use.");
@@ -120,7 +125,12 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
 
       let created: admin.auth.UserRecord;
       try {
-        created = await admin.auth().createUser({ email, password, displayName: safeName });
+        const createReq: admin.auth.CreateRequest = { email, password };
+        if (typeof displayName !== "undefined") {
+          const trimmed = typeof displayName === "string" ? displayName.trim() : "";
+          createReq.displayName = trimmed ? trimmed : null; // string|null
+        }
+        created = await admin.auth().createUser(createReq);
       } catch (e: any) {
         if (e?.code === "auth/email-already-exists") {
           throw new HttpsError("already-exists", "Email already in use.");
@@ -252,16 +262,17 @@ export const adminSetRole = onCall({ region: REGION, enforceAppCheck: true }, as
   await ensureIsAdmin(req.auth?.uid);
   const { uid, role } = (req.data ?? {}) as { uid?: string; role?: string };
   if (!uid || !role) throw new HttpsError("invalid-argument", "uid and role are required.");
+  const uidReq = uid as string;
   const safeRole = ensureRole(role);
 
-  await admin.auth().setCustomUserClaims(uid, { role: safeRole });
-  await admin.auth().revokeRefreshTokens(uid); // force clients to refresh tokens
-  await db.doc(`${USERS_COLLECTION}/${uid}`).set(
+  await admin.auth().setCustomUserClaims(uidReq, { role: safeRole });
+  await admin.auth().revokeRefreshTokens(uidReq); // force clients to refresh tokens
+  await db.doc(`${USERS_COLLECTION}/${uidReq}`).set(
     { role: safeRole, updatedAt: admin.firestore.FieldValue.serverTimestamp() },
     { merge: true }
   );
 
-  return await userToDTO(await admin.auth().getUser(uid));
+  return await userToDTO(await admin.auth().getUser(uidReq));
 });
 
 export const adminDisableUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
@@ -270,10 +281,12 @@ export const adminDisableUser = onCall({ region: REGION, enforceAppCheck: true }
   if (!uid || typeof disabled !== "boolean") {
     throw new HttpsError("invalid-argument", "uid and disabled(boolean) are required.");
   }
-  await admin.auth().updateUser(uid, { disabled });
-  await admin.auth().revokeRefreshTokens(uid); // signs out disabled users eventually
+  const uidReq = uid as string;
 
-  return await userToDTO(await admin.auth().getUser(uid));
+  await admin.auth().updateUser(uidReq, { disabled });
+  await admin.auth().revokeRefreshTokens(uidReq); // signs out disabled users eventually
+
+  return await userToDTO(await admin.auth().getUser(uidReq));
 });
 
 export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
@@ -285,6 +298,7 @@ export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true
     dob?: string | null;
   };
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  const uidReq = uid as string;
 
   // Build UpdateRequest safely (no undefined for string|null fields when present)
   const update: admin.auth.UpdateRequest = {};
@@ -296,7 +310,7 @@ export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true
   // if (typeof photoURL !== "undefined") update.photoURL = photoURL?.trim() || null;
 
   if (Object.keys(update).length > 0) {
-    await admin.auth().updateUser(uid, update);
+    await admin.auth().updateUser(uidReq, update);
   }
 
   const patch: Record<string, unknown> = {
@@ -305,9 +319,9 @@ export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true
   if (typeof phone !== "undefined") patch.phone = (phone ?? "").trim() || null;
   if (typeof dob !== "undefined") patch.dob = dob ?? null;
 
-  await db.doc(`${USERS_COLLECTION}/${uid}`).set(patch, { merge: true });
+  await db.doc(`${USERS_COLLECTION}/${uidReq}`).set(patch, { merge: true });
 
-  return await userToDTO(await admin.auth().getUser(uid));
+  return await userToDTO(await admin.auth().getUser(uidReq));
 });
 
 /* ============================== Optional helpers ============================== */
@@ -324,15 +338,16 @@ export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true },
   await ensureIsAdmin(req.auth?.uid);
   const { uid } = (req.data ?? {}) as { uid?: string };
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
+  const uidReq = uid as string;
 
   // find mapping
-  const mapping = await db.collection(USERNAMES_COLLECTION).where("uid", "==", uid).limit(1).get();
+  const mapping = await db.collection(USERNAMES_COLLECTION).where("uid", "==", uidReq).limit(1).get();
 
   await db.runTransaction(async (tx) => {
     if (!mapping.empty) tx.delete(mapping.docs[0].ref);
-    tx.delete(db.doc(`${USERS_COLLECTION}/${uid}`));
+    tx.delete(db.doc(`${USERS_COLLECTION}/${uidReq}`));
   });
 
-  await admin.auth().deleteUser(uid);
+  await admin.auth().deleteUser(uidReq);
   return { ok: true };
 });
