@@ -36,7 +36,7 @@
       </a>
 
       <nav class="nav-links" aria-label="Primary">
-        <!-- Role portals: use exact slash-safe paths -->
+        <!-- Role portals: slash-safe paths matching rewrites -->
         <a href="/roles/parent">Parent</a>
         <a href="/roles/teacher">Teacher</a>
         <a href="/roles/rm">RM</a>
@@ -45,8 +45,9 @@
 
       <div class="nav-actions">
         <a class="nav-cta" href="/main/book-demo/">Book Trial</a>
-        <!-- Filled by script.js (e.g., “Sign in” / user name); keep as a button for CSP -->
+        <!-- Filled by script.js: becomes “Sign in” or account menu trigger -->
         <button id="authBtn" class="nav-cta secondary" type="button" aria-live="polite">Sign in</button>
+        <!-- The dropdown menu is injected right after this button by script.js -->
       </div>
     </div>
   </header>
