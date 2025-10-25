@@ -434,6 +434,19 @@ img { max-width:100%; display:block; }
 /* Accessibility polish */
 :focus-visible { outline: 3px solid var(--orange); outline-offset: 2px; }
 
+/* ===== No-JS / error fallbacks (critical) ===== */
+html.no-js .fade-page,
+html.js-error .fade-page { opacity: 1 !important; }
+
+html.no-js .slide-in,
+html.no-js section,
+html.js-error .slide-in,
+html.js-error section {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
 /* Respect reduced motion */
 @media (prefers-reduced-motion: reduce){
   .hero-bg{ animation: none !important; }
