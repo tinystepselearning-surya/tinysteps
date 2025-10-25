@@ -1,19 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" class="no-js">
 <head>
   <meta charset="utf-8"/>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
   <title>Tiny Steps — Relationship Manager</title>
+
+  <!-- This portal is private -->
   <meta name="robots" content="noindex,nofollow"/>
 
-  <!-- Styles -->
-  <link rel="stylesheet" href="/shared/ui.css" />
-  <link rel="stylesheet" href="/roles/rm/rm.css" />
+  <!-- Favicon -->
+  <link rel="icon" href="/assets/images/logo.png" type="image/png"/>
+
+  <!-- CSS (preload shared for faster paint) -->
+  <link rel="preload" href="/shared/ui.css" as="style">
+  <link rel="stylesheet" href="/shared/ui.css"/>
+  <link rel="stylesheet" href="/roles/rm/rm.css"/>
 
   <!-- Theme -->
   <meta name="theme-color" content="#111"/>
 </head>
 <body>
+  <noscript>
+    <div style="padding:12px;background:#fee;border:1px solid #fbb;color:#900;margin:12px;border-radius:8px;">
+      JavaScript is required for the RM portal. Please enable it to continue.
+    </div>
+  </noscript>
+
   <!-- Top bar -->
   <header class="topbar" role="banner">
     <div class="brand">
@@ -22,9 +34,9 @@
     </div>
 
     <div class="topbar-actions">
-      <div class="search-wrap" role="search">
+      <form class="search-wrap" role="search" aria-label="Global search" onsubmit="return false">
         <input id="globalSearch" class="input" type="search" placeholder="Search students, parents, teachers…" aria-label="Search"/>
-      </div>
+      </form>
       <button id="signOutBtn" class="btn" aria-label="Sign out">Sign out</button>
     </div>
   </header>
@@ -34,10 +46,10 @@
       <div class="card">
         <h2 class="card-title">Filters</h2>
         <div class="stack sm">
-          <label class="label">Teacher</label>
+          <label class="label" for="filterTeacher">Teacher</label>
           <select id="filterTeacher" class="select" multiple aria-label="Filter by teacher"></select>
 
-          <label class="label">Status</label>
+          <label class="label" for="filterStatus">Status</label>
           <select id="filterStatus" class="select" aria-label="Filter by status">
             <option value="all">All</option>
             <option value="active" selected>Active</option>
@@ -45,7 +57,7 @@
             <option value="ended">Ended</option>
           </select>
 
-          <label class="label">Area</label>
+          <label class="label" for="filterArea">Area</label>
           <select id="filterArea" class="select" aria-label="Filter by area">
             <option value="all" selected>All</option>
             <option value="phonics">Phonics</option>
@@ -53,11 +65,11 @@
             <option value="speaking">Public Speaking</option>
           </select>
 
-          <label class="label">Date Range</label>
+          <label class="label" for="filterFrom">Date Range</label>
           <input id="filterFrom" class="input" type="date" aria-label="From date"/>
           <input id="filterTo" class="input" type="date" aria-label="To date"/>
 
-          <button id="clearFiltersBtn" class="btn ghost">Clear filters</button>
+          <button id="clearFiltersBtn" class="btn ghost" type="button">Clear filters</button>
         </div>
       </div>
 
@@ -94,8 +106,8 @@
         <div class="panel-head">
           <h2>Assignments</h2>
           <div class="panel-actions">
-            <button id="btnAssign" class="btn">New Assignment</button>
-            <label for="csvUpload" class="btn ghost">Bulk import CSV</label>
+            <button id="btnAssign" class="btn" type="button">New Assignment</button>
+            <label for="csvUpload" class="btn ghost" role="button" aria-label="Bulk import CSV">Bulk import CSV</label>
             <input id="csvUpload" type="file" accept=".csv" hidden />
           </div>
         </div>
@@ -120,9 +132,9 @@
             </table>
           </div>
           <div class="table-footer">
-            <button id="assignPrev" class="btn ghost" disabled>Prev</button>
+            <button id="assignPrev" class="btn ghost" type="button" disabled>Prev</button>
             <span id="assignPageInfo" class="muted">Page 1</span>
-            <button id="assignNext" class="btn ghost" disabled>Next</button>
+            <button id="assignNext" class="btn ghost" type="button" disabled>Next</button>
           </div>
         </div>
       </section>
@@ -132,7 +144,7 @@
         <div class="panel-head">
           <h2>Daily Monitor</h2>
           <div class="panel-actions">
-            <button id="refreshMonitor" class="btn ghost">Refresh</button>
+            <button id="refreshMonitor" class="btn ghost" type="button">Refresh</button>
           </div>
         </div>
 
@@ -176,41 +188,7 @@
         </div>
 
         <div id="studentsGrid" class="cards-grid">
-          <!-- Each student card (summary like Parent view) -->
-          <!-- Template (cloned by JS):
-          <article class="card student-card" data-student-id="">
-            <header class="student-head">
-              <div class="avatar" aria-hidden="true">👦</div>
-              <div>
-                <h3 class="student-name">Name</h3>
-                <div class="muted student-meta">Parent · Teacher</div>
-              </div>
-              <button class="btn ghost open-details">Open</button>
-            </header>
-            <div class="student-metrics">
-              <div class="metric">
-                <div class="metric-label">Phonics</div>
-                <div class="metric-bar"><span style="width:0%"></span></div>
-                <div class="metric-value">0%</div>
-              </div>
-              <div class="metric">
-                <div class="metric-label">Grammar</div>
-                <div class="metric-bar"><span style="width:0%"></span></div>
-                <div class="metric-value">0%</div>
-              </div>
-              <div class="metric">
-                <div class="metric-label">Speaking</div>
-                <div class="metric-bar"><span style="width:0%"></span></div>
-                <div class="metric-value">0%</div>
-              </div>
-            </div>
-            <footer class="student-foot">
-              <button class="btn tiny view-progress">View Progress</button>
-              <button class="btn tiny ghost view-curriculum">View Curriculum</button>
-              <button class="btn tiny ghost view-attendance">Attendance</button>
-            </footer>
-          </article>
-          -->
+          <!-- JS renders student cards -->
         </div>
 
         <!-- Drawer for Student Detail -->
@@ -218,7 +196,7 @@
           <div class="drawer-panel">
             <header class="drawer-head">
               <h3 id="studentDrawerTitle">Student detail</h3>
-              <button id="closeStudentDrawer" class="icon-btn" aria-label="Close drawer">✕</button>
+              <button id="closeStudentDrawer" class="icon-btn" aria-label="Close drawer" type="button">✕</button>
             </header>
 
             <section class="drawer-body">
@@ -261,7 +239,8 @@
         <div class="panel-head">
           <h2>Communication</h2>
           <div class="panel-actions">
-            <button id="btnNewTicket" class="btn">New Ticket</button>
+            <button id="btnNewTicket" class="btn" type="button">New Ticket</button>
+            <label class="sr-only" for="ticketStatusFilter">Ticket status</label>
             <select id="ticketStatusFilter" class="select">
               <option value="all">All</option>
               <option value="open" selected>Open</option>
@@ -283,11 +262,11 @@
 
           <div class="card">
             <h3 class="card-title">Thread</h3>
-            <div id="ticketThread" class="thread">
+            <div id="ticketThread" class="thread" aria-live="polite">
               <div class="muted">Select a ticket to view messages.</div>
             </div>
             <form id="ticketComposer" class="composer" aria-label="Send message" hidden>
-              <textarea id="ticketMsg" class="input" rows="3" placeholder="Type a message…"></textarea>
+              <textarea id="ticketMsg" class="input" rows="3" placeholder="Type a message…" aria-label="Message"></textarea>
               <div class="composer-actions">
                 <input id="ticketFile" type="file" hidden multiple />
                 <button type="button" id="btnAttach" class="btn ghost">Attach</button>
@@ -341,7 +320,7 @@
     </form>
   </dialog>
 
-  <!-- Scripts -->
+  <!-- App script (ESM) -->
   <script type="module" src="/roles/rm/rm.js"></script>
 </body>
 </html>
