@@ -4,13 +4,46 @@
   <meta charset="utf-8"/>
   <title>Seed Demo Data</title>
   <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <style>
+    body { font-family: system-ui, Arial, sans-serif; padding: 24px; max-width: 900px; margin: 0 auto; }
+    h1 { margin-bottom: 8px; }
+    section { border: 1px solid #e5e7eb; border-radius: 10px; padding: 16px; margin: 14px 0; }
+    label { display: inline-block; margin: 6px 10px 6px 0; }
+    input { padding: 6px 8px; }
+    button { padding: 8px 12px; border-radius: 8px; border: 1px solid #d1d5db; background: #111827; color: #fff; cursor: pointer; }
+    button[disabled] { opacity: .6; cursor: not-allowed; }
+    .muted { color: #6b7280; font-size: 13px; }
+    pre { background: #0b1020; color: #d1e7ff; padding: 12px; border-radius: 8px; overflow:auto; }
+    .row { display:flex; gap:10px; flex-wrap: wrap; align-items: center; }
+  </style>
 </head>
 <body>
   <h1>Seed Demo Data</h1>
+  <p class="muted">This tool calls the <code>seedDemoData</code> callable (admin-only). All seeded passwords: <strong>suryaa</strong>.</p>
 
-  <section style="margin:12px 0;padding:12px;border:1px solid #ddd;border-radius:8px">
+  <!-- App Check key setup -->
+  <section>
+    <h3>App Check</h3>
+    <div class="row">
+      <label>
+        reCAPTCHA v3 site key:
+        <input id="siteKey" type="text" size="48" placeholder="paste your site key"/>
+      </label>
+      <button id="saveKeyBtn">Save key</button>
+      <button id="debugBtn" title="Dev only">Use debug mode</button>
+    </div>
+    <p class="muted">
+      Saved key (localStorage): <code id="currentKey">(none)</code>
+    </p>
+    <p class="muted">
+      Tip: If you prefer hardcoding, replace <code>RECAPTCHA_V3_SITE_KEY_HERE</code> in the file and redeploy.
+    </p>
+  </section>
+
+  <!-- Sign in -->
+  <section>
     <h3>Sign in</h3>
-    <div>
+    <div class="row">
       <label>Email <input id="email" type="email" /></label>
       <label>Password <input id="password" type="password" /></label>
       <button id="loginBtn">Sign in</button>
@@ -20,30 +53,67 @@
     <p>Role (custom claim): <span id="role">–</span></p>
   </section>
 
+  <!-- Seeder -->
   <section>
+    <h3>Run seeder</h3>
     <button id="seedBtn" disabled>Seed Demo Data</button>
-    <pre id="out" style="white-space:pre-wrap"></pre>
+    <p class="muted">Creates 4 RMs, 10 teachers, 50 parents, 70 kids + links/summary. Region: <code>asia-south1</code>.</p>
+    <pre id="out" style="white-space:pre-wrap; min-height: 160px"></pre>
   </section>
 
   <script type="module">
     import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-    import { getAuth, onAuthStateChanged, getIdTokenResult,
-             signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+    import { getAuth, onAuthStateChanged, getIdTokenResult, signInWithEmailAndPassword, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
     import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
     import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
 
+    // ==== Editable: your Firebase config (same project used elsewhere) ====
     const app = getApps().length ? getApps()[0] : initializeApp({
       apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
       authDomain: "tinystepselearning-surya.firebaseapp.com",
       projectId: "tinystepselearning-surya",
     });
 
-    // App Check (debug tip below if you don't have a site key yet)
-    initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider("RECAPTCHA_V3_SITE_KEY"),
-      isTokenAutoRefreshEnabled: true,
-    });
+    // ---- App Check key handling ----
+    const HARDCODED_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc"; // <-- replace with your real site key if you want it hardcoded
+    const localKey = localStorage.getItem("APP_CHECK_SITE_KEY") || "";
+    const SITE_KEY = (localKey || HARDCODED_KEY || "").trim();
 
+    const siteKeyEl = document.getElementById("siteKey");
+    const saveKeyBtn = document.getElementById("saveKeyBtn");
+    const debugBtn = document.getElementById("debugBtn");
+    const currentKeyEl = document.getElementById("currentKey");
+
+    currentKeyEl.textContent = SITE_KEY ? SITE_KEY : "(none)";
+    siteKeyEl.value = localKey || "";
+
+    saveKeyBtn.onclick = () => {
+      const v = siteKeyEl.value.trim();
+      if (!v) { alert("Paste a non-empty site key."); return; }
+      localStorage.setItem("APP_CHECK_SITE_KEY", v);
+      alert("Saved. Reloading…");
+      location.reload();
+    };
+
+    debugBtn.onclick = () => {
+      localStorage.setItem("firebase-app-check-debug-token", "true");
+      alert("Debug mode enabled. Reloading…");
+      location.reload();
+    };
+
+    // Initialize App Check (requires either a real key or debug token)
+    try {
+      if (SITE_KEY || localStorage.getItem('firebase-app-check-debug-token')) {
+        initializeAppCheck(app, {
+          provider: new ReCaptchaV3Provider(SITE_KEY || "unused-in-debug-mode"),
+          isTokenAutoRefreshEnabled: true,
+        });
+      }
+    } catch (e) {
+      console.warn("AppCheck init skipped:", e);
+    }
+
+    // ---- Auth + Functions ----
     const auth = getAuth(app);
     const functions = getFunctions(app, "asia-south1");
 
@@ -58,17 +128,19 @@
 
     loginBtn.onclick = async () => {
       loginBtn.disabled = true;
-      try { await signInWithEmailAndPassword(auth, email.value.trim(), password.value); }
-      catch (e) { alert(e.message || e); }
-      finally { loginBtn.disabled = false; }
+      try {
+        await signInWithEmailAndPassword(auth, email.value.trim(), password.value);
+      } catch (e) {
+        alert(e.message || String(e));
+      } finally { loginBtn.disabled = false; }
     };
     logoutBtn.onclick = async () => { await signOut(auth); };
 
     onAuthStateChanged(auth, async (user) => {
       who.textContent = user ? (user.email || user.uid) : "Not signed in";
+      roleEl.textContent = "–";
       logoutBtn.disabled = !user;
       seedBtn.disabled = true;
-      roleEl.textContent = "–";
 
       if (!user) return;
 
@@ -91,16 +163,12 @@
           alert("Seeding complete ✅");
         } catch (e) {
           console.error(e); out.textContent = String(e);
-          alert("Seeding failed ❌");
+          alert("Seeding failed ❌ (see console)");
         } finally {
           seedBtn.disabled = false; seedBtn.textContent = "Seed Demo Data";
         }
       };
     });
-
-    // DEV: If you don't have a reCAPTCHA v3 site key yet, you can use App Check debug once in your browser console:
-    // localStorage.setItem('firebase-app-check-debug-token', 'true'); location.reload();
   </script>
 </body>
-
 </html>
