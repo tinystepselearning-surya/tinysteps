@@ -1,0 +1,15 @@
+# robots.txt for tinystepslearning.com
+User-agent: *
+# Allow all public content
+Allow: /
+
+# Block private/app pages
+Disallow: /roles/
+Disallow: /admin/
+Disallow: /auth.html
+
+# Optional: block query-heavy endpoints (if any)
+# Disallow: /api/
+
+# Tell bots where the sitemap lives
+Sitemap: https://tinystepslearning.com/sitemap.xml
