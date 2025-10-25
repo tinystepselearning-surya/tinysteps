@@ -1,90 +1,47 @@
-name: Deploy to Firebase
-
-on:
-  push:
-    branches: [ main ]
-
-concurrency:
-  group: firebase-deploy-${{ github.ref }}
-  cancel-in-progress: true
-
-permissions:
-  contents: read
+# .github/workflows/firebase-deploy.yml (excerpt)
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
-
     steps:
       - name: 🔄 Checkout
         uses: actions/checkout@v4
 
       - name: 🔐 Auth to Google Cloud
-        id: auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
 
-      - name: 🛠️ Install gcloud CLI
-        uses: google-github-actions/setup-gcloud@v2
+      # Use Node 20 (no cache)
+      - name: 🟢 Setup Node (no cache fallback)
+        if: ${{ hashFiles('functions/package-lock.json') == '' }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
 
-      - name: 👤 Who am I? (debug)
-        run: |
-          echo "== gcloud version =="
-          gcloud --version
-          echo "== Active account (must be service account) =="
-          gcloud auth list --filter=status:ACTIVE --format='value(account)'
-          echo "== Active project (must be tinystepselearning-surya) =="
-          gcloud config get-value project
-
-      - name: 🟢 Use Node 20
+      # Use Node 20 with npm cache when lockfile exists
+      - name: 🟢 Setup Node (npm cache for functions/)
+        if: ${{ hashFiles('functions/package-lock.json') != '' }}
         uses: actions/setup-node@v4
         with:
           node-version: 20
           cache: npm
           cache-dependency-path: functions/package-lock.json
 
-      - name: 🔧 Install Firebase CLI
-        run: npm i -g firebase-tools
-
-      - name: ⛓️ Export creds path for firebase-tools
-        run: echo "GOOGLE_APPLICATION_CREDENTIALS=${{ steps.auth.outputs.credentials_file_path }}" >> $GITHUB_ENV
-
-      - name: 🧭 Show repo tree (debug)
+      - name: 📂 Debug: list functions dir
         run: |
           ls -la
-          echo "--- functions ---"
+          echo "---- functions/ ----"
           ls -la functions || true
-          if [ -f functions/package.json ]; then echo "functions/package.json:" && cat functions/package.json; fi
-          if [ -f functions/tsconfig.json ]; then echo "functions/tsconfig.json:" && cat functions/tsconfig.json; fi
 
-      - name: 📦 Install Functions deps
-        if: ${{ hashFiles('functions/package.json') != '' }}
+      - name: 📦 Install deps (functions/)
         working-directory: functions
-        run: |
-          if [ -f package-lock.json ] || [ -f npm-shrinkwrap.json ]; then
-            npm ci --no-audit --no-fund
-          else
-            npm install --no-audit --no-fund
-          fi
+        run: npm ci
 
-      - name: 🏗️ Build Functions (TypeScript → lib/)
-        if: ${{ hashFiles('functions/tsconfig.json') != '' }}
+      - name: 🏗️ Build Functions (TS → lib/)
         working-directory: functions
         run: |
           npm run build
-          echo "Built files in functions/lib:"
+          echo "Built files:"
           ls -la lib || true
-          test -f lib/index.js || (echo "❌ Missing functions/lib/index.js — build failed" && exit 1)
-
-      - name: 🔥 Deploy Hosting + Functions + Firestore (rules & indexes)
-        env:
-          CI: true
-        run: |
-          firebase --version
-          firebase deploy \
-            --only hosting,functions,firestore:rules,firestore:indexes \
-            --project tinystepselearning-surya \
-            --non-interactive --force \
-            --message "CI deploy ${GITHUB_SHA}"
