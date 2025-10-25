@@ -4,6 +4,14 @@ on:
   push:
     branches: [ main ]
 
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: firebase-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   deploy:
     runs-on: ubuntu-latest
@@ -12,21 +20,40 @@ jobs:
       - name: 🔄 Checkout
         uses: actions/checkout@v4
 
-      - name: 🔐 Auth to Google Cloud
+      - name: 🔐 Auth to Google Cloud (Workload Identity / Svc Account JSON)
+        id: auth
         uses: google-github-actions/auth@v2
         with:
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
 
-      - name: 🟢 Setup Node 20
+      - name: 🔧 Setup gcloud
+        uses: google-github-actions/setup-gcloud@v2
+        with:
+          project_id: tinystepselearning-surya
+
+      - name: 👤 Debug who/where
+        run: |
+          echo "== gcloud version =="
+          gcloud --version
+          echo "== Active account =="
+          gcloud auth list --filter=status:ACTIVE --format='value(account)'
+          echo "== Active project =="
+          gcloud config get-value project
+
+      - name: 🟢 Setup Node 20 (build functions)
         uses: actions/setup-node@v4
         with:
           node-version: 20
+          cache: 'npm'
+          cache-dependency-path: |
+            functions/package-lock.json
+            functions/package.json
 
-      # ===== Functions build (no cache, since you have no lockfile) =====
-      - name: 📦 Install deps (functions/)
+      - name: 📦 Install Functions deps
         working-directory: functions
-        run: npm install
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm i; fi
 
       - name: 🏗️ Build Functions (TS → lib/)
         working-directory: functions
@@ -35,11 +62,24 @@ jobs:
           echo "Built files in functions/lib:"
           ls -la lib || true
 
-      # ===== Deploy Hosting =====
-      - name: 🚀 Firebase Hosting Deploy (live)
-        uses: FirebaseExtended/action-hosting-deploy@v0
-        with:
-          repoToken: ${{ secrets.GITHUB_TOKEN }}
-          firebaseServiceAccount: ${{ secrets.GOOGLE_CREDENTIALS }}
-          projectId: tinystepselearning-surya
-          channelId: live
+      - name: 🧰 Install Firebase CLI
+        run: |
+          npm i -g firebase-tools
+          firebase --version
+
+      - name: 🔎 Validate config (optional but useful)
+        run: |
+          test -f firebase.json || (echo "firebase.json missing" && exit 1)
+          test -f firestore.rules || (echo "firestore.rules missing" && exit 1)
+          echo "firebase.json and firestore.rules found."
+
+      - name: 🚀 Deploy Hosting, Functions, Firestore (rules & indexes)
+        env:
+          FIREBASE_CLI_LOGIN: service_account
+        run: |
+          firebase deploy \
+            --project tinystepselearning-surya \
+            --only hosting,functions,firestore
+
+      # If you prefer preview channels for PRs, add another job or step with:
+      # firebase hosting:channel:deploy pr-${{ github.event.number }} --expires 7d
