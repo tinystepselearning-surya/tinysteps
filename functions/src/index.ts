@@ -232,10 +232,6 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     if (safeName !== undefined) {
       createRequest.displayName = safeName;
     }
-    if (phoneSafe) {
-      createRequest.phoneNumber = phoneSafe;
-    }
-
     let record: UserRecord;
     try {
       record = await auth.createUser(createRequest);
