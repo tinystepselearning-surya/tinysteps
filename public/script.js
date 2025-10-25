@@ -1,4 +1,4 @@
-/* ===== TinySteps main JS (v5) ===== */
+/* ===== TinySteps main JS (v5.1) ===== */
 'use strict';
 
 /* ---------- Utilities ---------- */
@@ -130,7 +130,10 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
   function startFlashing(title = '🚀 New Message!') {
     if (startFlashing.id) return;
     let toggle = false;
-    startFlashing.id = setInterval(() => { document.title = toggle ? title : startFlashing.default || (startFlashing.default = document.title); toggle = !toggle; }, 1600);
+    startFlashing.id = setInterval(() => {
+      document.title = toggle ? title : startFlashing.default || (startFlashing.default = document.title);
+      toggle = !toggle;
+    }, 1600);
   }
   function stopFlashing() { if (!startFlashing.id) return; clearInterval(startFlashing.id); startFlashing.id = null; document.title = startFlashing.default || document.title; }
   function maybeStartFlash() { if (document.hidden && widget?.classList.contains('show-popup')) startFlashing(); }
@@ -210,8 +213,18 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
     setMsg('Opening WhatsApp…');
 
     const enc = (s) => encodeURIComponent(s);
-    const text = ['Hello TinySteps!','I’d like to book a free trial.','',`Parent: ${name}`,`Child Age: ${age}`,`Email: ${email}`,`Phone: ${phone}`].map(enc).join('%0A');
-    const waUrl = `https://wa.me/919618398383?text=${text}`;
+    const text = [
+      'Hello TinySteps!',
+      'I’d like to book a free trial.',
+      '',
+      `Parent: ${name}`,
+      `Child Age: ${age}`,
+      `Email: ${email}`,
+      `Phone: ${phone}`
+    ].map(enc).join('%0A');
+
+    // Unified WA number (+91 9666095553)
+    const waUrl = `https://wa.me/919666095553?text=${text}`;
     const w = window.open(waUrl, '_blank', 'noopener'); if (!w) window.location.href = waUrl;
 
     setMsg('Thanks! We opened WhatsApp with your details.');
@@ -262,7 +275,6 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
     open = true;
     menu.hidden = false;
     authBtn.setAttribute('aria-expanded', 'true');
-    // focus first item
     items.portal.focus();
     document.addEventListener('click', onDocClick, true);
     document.addEventListener('keydown', onMenuKey);
@@ -307,13 +319,14 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
       if (!getApps().length) initializeApp(firebaseConfig);
       const auth = getAuth();
 
+      // Updated to match /roles/*/ routes (with trailing slashes)
       const roleDefaultPath = (role) => {
         switch (role) {
-          case 'teacher': return '/roles/teacher';
-          case 'rm': return '/roles/rm';
-          case 'parent': return '/parents';
-          case 'admin': return '/admin';
-          default: return '/parents';
+          case 'teacher': return '/roles/teacher/';
+          case 'rm': return '/roles/rm/';
+          case 'parent': return '/roles/parent/';
+          case 'admin': return '/admin/';
+          default: return '/roles/parent/';
         }
       };
 
@@ -337,7 +350,7 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
 
         // Actions
         items.portal.onclick = () => { window.location.href = roleDefaultPath(role); };
-        items.profile.onclick = () => { window.location.href = '/parents'; }; // tweak if you add a real profile page
+        items.profile.onclick = () => { window.location.href = '/roles/parent/'; }; // tweak when you add a real profile page
         items.signout.onclick = async () => {
           items.signout.disabled = true;
           try { await signOut(auth); window.location.reload(); }
