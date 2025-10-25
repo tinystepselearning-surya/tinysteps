@@ -1,5 +1,16 @@
-/* ===== TinySteps main JS (v5.1) ===== */
+/* ===== TinySteps main JS (v5.2) ===== */
 'use strict';
+
+/* --- Global safety: reveal sections if any runtime error occurs --- */
+window.addEventListener('error', () => {
+  try {
+    document.querySelectorAll('.slide-in, section').forEach((el) => {
+      el.style.opacity = '1';
+      el.style.transform = 'none';
+      el.style.transition = 'none';
+    });
+  } catch {}
+});
 
 /* ---------- Utilities ---------- */
 const isModifiedClick = (ev) =>
@@ -36,8 +47,11 @@ document.addEventListener('click', (ev) => {
 
 window.addEventListener('beforeunload', () => document.body.classList.remove('loaded'));
 
-/* ---------- Footer year ---------- */
-document.getElementById('y')?.textContent = String(new Date().getFullYear());
+/* ---------- Footer year (FIXED: no assignment to optional chain) ---------- */
+(() => {
+  const y = document.getElementById('y');
+  if (y) y.textContent = String(new Date().getFullYear());
+})();
 
 /* ---------- Hero background safety ---------- */
 function ensureHeroBG() {
@@ -130,18 +144,27 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
   function startFlashing(title = '🚀 New Message!') {
     if (startFlashing.id) return;
     let toggle = false;
+    startFlashing.default ??= document.title;
     startFlashing.id = setInterval(() => {
-      document.title = toggle ? title : startFlashing.default || (startFlashing.default = document.title);
+      document.title = toggle ? title : startFlashing.default;
       toggle = !toggle;
     }, 1600);
   }
-  function stopFlashing() { if (!startFlashing.id) return; clearInterval(startFlashing.id); startFlashing.id = null; document.title = startFlashing.default || document.title; }
+  function stopFlashing() {
+    if (!startFlashing.id) return;
+    clearInterval(startFlashing.id);
+    startFlashing.id = null;
+    if (startFlashing.default) document.title = startFlashing.default;
+  }
   function maybeStartFlash() { if (document.hidden && widget?.classList.contains('show-popup')) startFlashing(); }
   document.addEventListener('visibilitychange', () => { if (!document.hidden) stopFlashing(); else maybeStartFlash(); });
   setTimeout(maybeStartFlash, 3200);
 
   closeBtn?.addEventListener('click', () => { widget?.classList.remove('show-popup'); stopFlashing(); sessionStorage.setItem('waDismissed', '1'); });
-  openBtn?.addEventListener('click', () => { widget?.classList.toggle('show-popup'); widget?.classList.contains('show-popup') ? maybeStartFlash() : stopFlashing(); });
+  openBtn?.addEventListener('click', () => {
+    widget?.classList.toggle('show-popup');
+    widget?.classList.contains('show-popup') ? maybeStartFlash() : stopFlashing();
+  });
 })();
 
 /* ---------- Smooth section entry ---------- */
@@ -319,7 +342,6 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
       if (!getApps().length) initializeApp(firebaseConfig);
       const auth = getAuth();
 
-      // Updated to match /roles/*/ routes (with trailing slashes)
       const roleDefaultPath = (role) => {
         switch (role) {
           case 'teacher': return '/roles/teacher/';
@@ -350,7 +372,7 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
 
         // Actions
         items.portal.onclick = () => { window.location.href = roleDefaultPath(role); };
-        items.profile.onclick = () => { window.location.href = '/roles/parent/'; }; // tweak when you add a real profile page
+        items.profile.onclick = () => { window.location.href = '/roles/parent/'; };
         items.signout.onclick = async () => {
           items.signout.disabled = true;
           try { await signOut(auth); window.location.reload(); }
