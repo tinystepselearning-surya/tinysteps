@@ -2,41 +2,178 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
 
-    /* Helpers */
-    function isSignedIn() { return request.auth != null; }
-    function hasRole(r) { return isSignedIn() && request.auth.token.role == r; }
-    function isAdmin() { return hasRole('admin'); }
-    function isParent(parentUid) { return isSignedIn() && request.auth.uid == parentUid; }
+    /* ======================== Helpers ======================== */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+    function role() {
+      return isSignedIn() ? request.auth.token.role : null;
+    }
+    function isAdmin()   { return role() == 'admin'; }
+    function isTeacher() { return role() == 'teacher'; }
+    function isParent()  { return role() == 'parent'; }
+    function isRM()      { return role() == 'rm'; }
 
-    /* Glimpse samples — readable by anyone (or signed-in if you prefer) */
+    // Families helper (for families/{parentUid}/kids/* structure)
+    function isParentUid(parentUid) {
+      return isSignedIn() && request.auth.uid == parentUid;
+    }
+
+    // --- Student-link helpers (uses canonical link doc) ---
+    // Expected doc: students/{studentId}/links/assignment { parentUid, teacherId, rmId, status }
+    function linkDoc(studentId) {
+      return get(/databases/$(db)/documents/students/$(studentId)/links/assignment);
+    }
+    function linkExists(studentId) {
+      return linkDoc(studentId).exists();
+    }
+    function parentOf(studentId) {
+      return linkExists(studentId) && linkDoc(studentId).data.parentUid == request.auth.uid;
+    }
+    function teacherOf(studentId) {
+      return linkExists(studentId) && linkDoc(studentId).data.teacherId == request.auth.uid;
+    }
+    function rmOf(studentId) {
+      return linkExists(studentId) && linkDoc(studentId).data.rmId == request.auth.uid;
+    }
+
+    /* ======================== Public / Shared ======================== */
+
+    // Glimpse samples — keep public (or switch to isSignedIn())
     match /samples/{doc=**} {
-      allow read: if true;         // or isSignedIn();
+      allow read:  if true;
       allow write: if false;
     }
 
-    /* Users profile */
-    match /users/{uid} {
-      allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+    // App config / picklists (readable by any signed-in user; write only admin)
+    match /config/{doc=**} {
+      allow read:  if isSignedIn();
       allow write: if isAdmin();
     }
 
-    /* Families/{parentUid}/kids/{kidId} subtree — parents can read their own */
+    // Username registry — server-only (via Cloud Functions). Keep locked.
+    match /usernames/{uname} {
+      allow read, write: if isAdmin();
+    }
+
+    /* ======================== Users ======================== */
+    match /users/{uid} {
+      // Users can read their own profile; admins can read anyone.
+      allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+
+      // Only admin writes user profiles (created/updated via Functions).
+      allow write: if isAdmin();
+    }
+
+    /* ======================== Families (parent-managed kid cards) ======================== */
+    // You’re using families/{parentUid}/kids/{kidId} for parent-visible kid cards.
     match /families/{parentUid} {
-      allow read:  if isAdmin() || isParent(parentUid);
+      // Parent can see their own subtree; admin can see all.
+      allow read:  if isAdmin() || isParentUid(parentUid);
+      // Parents update via callable; keep writes admin-only to avoid client tampering.
       allow write: if isAdmin();
 
       match /kids/{kidId} {
-        allow read:  if isAdmin() || isParent(parentUid);
+        allow read:  if isAdmin() || isParentUid(parentUid);
         allow write: if isAdmin();
 
+        // Any nested items under a kid (if you add later)
         match /{sub=**}/{doc} {
-          allow read:  if isAdmin() || isParent(parentUid);
+          allow read:  if isAdmin() || isParentUid(parentUid);
           allow write: if isAdmin();
         }
       }
     }
 
-    /* Default deny */
+    /* ======================== Students (canonical) ======================== */
+    // Canonical student records every role needs. Mirrors live under /parents and /teachers.
+    match /students/{studentId} {
+      // Read: admin OR assigned teacher/RM/parent
+      allow read: if isAdmin()
+                   || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+
+      // Write: admin or assigned teacher (teachers update progress, attendance, curriculum)
+      allow write: if isAdmin()
+                    || (isTeacher() && teacherOf(studentId));
+
+      // Links (assignment doc)
+      match /links/{docId} {
+        // Read for assigned roles; write only admin
+        allow read:  if isAdmin()
+                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+        allow write: if isAdmin();
+      }
+
+      // Attendance subcollection
+      match /attendance/{yyyymmdd} {
+        allow read:  if isAdmin()
+                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+        allow write: if isAdmin()
+                      || (isTeacher() && teacherOf(studentId));
+
+        // Optional field sanity: present bool, markedBy uid, markedAt timestamp
+        allow create, update: if request.resource.data.keys().hasAll(['present'])
+                               && request.resource.data.present is bool;
+      }
+
+      // Curriculum status per topic
+      match /curriculum/{topicId} {
+        allow read:  if isAdmin()
+                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+        allow write: if isAdmin()
+                      || (isTeacher() && teacherOf(studentId));
+
+        // status in allowed set (not_started/in_progress/completed)
+        function validStatus() {
+          return request.resource.data.status in ['not_started','in_progress','completed'];
+        }
+        allow create, update: if validStatus();
+      }
+
+      // Topic-wise progress (phonics/grammar/speaking)
+      match /progress/{topicId} {
+        allow read:  if isAdmin()
+                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+        allow write: if isAdmin()
+                      || (isTeacher() && teacherOf(studentId));
+
+        // Basic guards (optional but helpful)
+        function validMastery() {
+          return request.resource.data.mastery in ['not_started','emerging','developing','proficient','mastered'];
+        }
+        function validScoreBand() {
+          return request.resource.data.scoreBand in ['0-20','21-40','41-60','61-80','81-100'];
+        }
+        allow create, update: if (request.resource.data.mastery == null || validMastery())
+                               && (request.resource.data.scoreBand == null || validScoreBand());
+      }
+
+      // Summary doc (aggregated by backend)
+      match /summary/{docId} {
+        allow read:  if isAdmin()
+                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
+        allow write: if isAdmin(); // aggregation writes via Functions
+      }
+    }
+
+    /* ======================== Mirrors ======================== */
+    // Parents mirror: parents/{parentUid}/children/{studentId}
+    match /parents/{parentUid} {
+      match /children/{studentId} {
+        allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == parentUid);
+        allow write: if isAdmin(); // set/clear by backend only
+      }
+    }
+
+    // Teachers mirror: teachers/{teacherUid}/students/{studentId}
+    match /teachers/{teacherUid} {
+      match /students/{studentId} {
+        allow read:  if isAdmin() || (isSignedIn() && request.auth.uid == teacherUid);
+        allow write: if isAdmin(); // set/clear by backend only
+      }
+    }
+
+    /* ======================== Default deny ======================== */
     match /{doc=**} {
       allow read, write: if false;
     }
