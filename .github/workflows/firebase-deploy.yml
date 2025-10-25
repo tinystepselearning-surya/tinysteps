@@ -1,8 +1,13 @@
-# .github/workflows/firebase-deploy.yml (excerpt)
+name: Deploy to Firebase
+
+on:
+  push:
+    branches: [ main ]
 
 jobs:
   deploy:
     runs-on: ubuntu-latest
+
     steps:
       - name: 🔄 Checkout
         uses: actions/checkout@v4
@@ -13,35 +18,28 @@ jobs:
           credentials_json: ${{ secrets.GOOGLE_CREDENTIALS }}
           project_id: tinystepselearning-surya
 
-      # Use Node 20 (no cache)
-      - name: 🟢 Setup Node (no cache fallback)
-        if: ${{ hashFiles('functions/package-lock.json') == '' }}
+      - name: 🟢 Setup Node 20
         uses: actions/setup-node@v4
         with:
           node-version: 20
 
-      # Use Node 20 with npm cache when lockfile exists
-      - name: 🟢 Setup Node (npm cache for functions/)
-        if: ${{ hashFiles('functions/package-lock.json') != '' }}
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-          cache: npm
-          cache-dependency-path: functions/package-lock.json
-
-      - name: 📂 Debug: list functions dir
-        run: |
-          ls -la
-          echo "---- functions/ ----"
-          ls -la functions || true
-
+      # ===== Functions build (no cache, since you have no lockfile) =====
       - name: 📦 Install deps (functions/)
         working-directory: functions
-        run: npm ci
+        run: npm install
 
       - name: 🏗️ Build Functions (TS → lib/)
         working-directory: functions
         run: |
           npm run build
-          echo "Built files:"
+          echo "Built files in functions/lib:"
           ls -la lib || true
+
+      # ===== Deploy Hosting =====
+      - name: 🚀 Firebase Hosting Deploy (live)
+        uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.GOOGLE_CREDENTIALS }}
+          projectId: tinystepselearning-surya
+          channelId: live
