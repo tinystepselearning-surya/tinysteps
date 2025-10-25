@@ -26,6 +26,14 @@ async function ensureIsAdmin(req) {
   }
 }
 
+const ALLOWED_ROLES = new Set(["admin", "parent", "teacher", "rm"]);
+function ensureRole(role) {
+  if (typeof role !== "string" || !ALLOWED_ROLES.has(role)) {
+    throw new HttpsError("invalid-argument", "Invalid role.");
+  }
+  return role;
+}
+
 function normalizeEmail(email) {
   return (email || "").trim().toLowerCase();
 }
@@ -33,7 +41,8 @@ function normalizeEmail(email) {
 function validateUsername(username) {
   if (!username) return null;
   const u = String(username).trim().toLowerCase();
-  const re = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/; // 3–20 total, edges alnum, dots/underscores allowed inside, no ".."
+  // 3–20 chars; letters, numbers, underscore, dot; first/last alnum; no consecutive dots
+  const re = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
   if (!re.test(u)) {
     throw new HttpsError(
       "invalid-argument",
@@ -48,19 +57,20 @@ function validateUsername(username) {
 async function userToDTO(u) {
   const snap = await db.doc(`${USERS_COLLECTION}/${u.uid}`).get();
   const data = snap.exists ? (snap.data() || {}) : {};
+  const claims = u.customClaims || {};
   return {
     uid: u.uid,
     email: u.email || null,
     displayName: u.displayName || null,
-    phone: data.phone || null,
-    dob: data.dob || null,
-    role: u.customClaims?.role || null,
+    role: claims.role ?? data.role ?? null,
+    phone: data.phone ?? u.phoneNumber ?? null,
+    dob: data.dob ?? null,
     disabled: !!u.disabled,
     username: data.username ?? null,
   };
 }
 
-/* ---------------- Admin: Create User (safe sequence, no Auth in tx) ---------------- */
+/* ---------------- Admin: Create User (optional username) ---------------- */
 export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   try {
     await ensureIsAdmin(req);
@@ -72,48 +82,41 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       role = "parent",
       phone = null,
       dob = null,
-      username,
+      username, // optional
     } = req.data || {};
 
-    if (!email || !password) {
-      throw new HttpsError("invalid-argument", "email and password are required.");
-    }
+    if (!email || !password) throw new HttpsError("invalid-argument", "email and password are required.");
     if (String(password).length < 6) {
       throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
     }
 
-    const uname = username ? validateUsername(username) : null;
+    const safeRole = ensureRole(role);
+    const uname = validateUsername(username);
     const emailLc = normalizeEmail(email);
+    const safeName = (displayName ?? "").trim() || undefined;
     const unameRef = uname ? db.doc(`${USERNAMES_COLLECTION}/${uname}`) : null;
 
-    // 1) Reserve username (if any)
+    // Reserve username (if any), then create user, then commit docs
     if (unameRef) {
       await db.runTransaction(async (tx) => {
         const snap = await tx.get(unameRef);
         if (snap.exists) throw new HttpsError("already-exists", "Username taken.");
-        tx.set(unameRef, {
-          status: "reserved",
-          email: emailLc,
-          reservedAt: FieldValue.serverTimestamp(),
-        });
+        tx.set(unameRef, { status: "reserved", email: emailLc, reservedAt: FieldValue.serverTimestamp() });
       });
     }
 
-    let record = null;
+    let record;
     try {
-      // 2) Create Auth user
       record = await auth.createUser({
         email: emailLc,
         password,
-        displayName: displayName || undefined,
+        displayName: safeName,
         phoneNumber: phone || undefined,
       });
 
-      // 3) Set custom claims + revoke tokens
-      await auth.setCustomUserClaims(record.uid, { role });
+      await auth.setCustomUserClaims(record.uid, { role: safeRole });
       await auth.revokeRefreshTokens(record.uid);
 
-      // 4) Write profile + activate username
       const userDocRef = db.doc(`${USERS_COLLECTION}/${record.uid}`);
       const batch = db.batch();
       batch.set(
@@ -121,7 +124,7 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
         {
           phone,
           dob,
-          role,
+          role: safeRole,
           username: uname ?? null,
           createdAt: FieldValue.serverTimestamp(),
           updatedAt: FieldValue.serverTimestamp(),
@@ -143,36 +146,17 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       }
       await batch.commit();
 
-      // 5) Return DTO
       return await userToDTO(await auth.getUser(record.uid));
     } catch (err) {
-      // rollback username reservation if needed
       if (unameRef) {
-        try {
-          await unameRef.delete();
-        } catch {
-          /* ignore */
-        }
+        try { await unameRef.delete(); } catch {}
       }
-
       const code = err?.code || err?.errorInfo?.code || "";
-      const msg = err?.message || code || "unknown";
-
-      if (code === "auth/email-already-exists") {
-        throw new HttpsError("already-exists", "Email already in use.");
-      }
-      if (code === "auth/invalid-password") {
-        throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
-      }
-      if (code === "auth/invalid-email") {
-        throw new HttpsError("invalid-argument", "Invalid email format.");
-      }
-      if (code === "auth/uid-already-exists") {
-        throw new HttpsError("already-exists", "User already exists.");
-      }
+      if (code === "auth/email-already-exists") throw new HttpsError("already-exists", "Email already in use.");
+      if (code === "auth/invalid-password") throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
+      if (code === "auth/invalid-email") throw new HttpsError("invalid-argument", "Invalid email format.");
       if (err instanceof HttpsError) throw err;
-
-      throw new HttpsError("internal", `adminCreateUser failed: ${msg}`);
+      throw new HttpsError("internal", `adminCreateUser failed: ${err?.message || "unknown"}`);
     }
   } catch (outer) {
     if (outer instanceof HttpsError) throw outer;
@@ -202,12 +186,14 @@ export const adminSetRole = onCall({ region: REGION, enforceAppCheck: true }, as
     await ensureIsAdmin(req);
     const { uid, role } = req.data || {};
     if (!uid || !role) throw new HttpsError("invalid-argument", "uid and role are required.");
+    const safeRole = ensureRole(role);
 
-    await auth.setCustomUserClaims(uid, { role });
+    await auth.setCustomUserClaims(uid, { role: safeRole });
     await auth.revokeRefreshTokens(uid);
-    await db
-      .doc(`${USERS_COLLECTION}/${uid}`)
-      .set({ role, updatedAt: FieldValue.serverTimestamp() }, { merge: true });
+    await db.doc(`${USERS_COLLECTION}/${uid}`).set(
+      { role: safeRole, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true }
+    );
 
     return await userToDTO(await auth.getUser(uid));
   } catch (err) {
@@ -226,6 +212,8 @@ export const adminDisableUser = onCall({ region: REGION, enforceAppCheck: true }
       throw new HttpsError("invalid-argument", "uid and disabled required.");
     }
     await auth.updateUser(uid, { disabled });
+    // revoke so disabled users get signed out eventually
+    await auth.revokeRefreshTokens(uid);
     return await userToDTO(await auth.getUser(uid));
   } catch (err) {
     if (err instanceof HttpsError) throw err;
@@ -242,7 +230,8 @@ export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true
     if (!uid) throw new HttpsError("invalid-argument", "uid required.");
 
     if (displayName !== null) {
-      await auth.updateUser(uid, { displayName });
+      const safe = String(displayName).trim();
+      await auth.updateUser(uid, { displayName: safe || undefined });
     }
 
     const patch = { updatedAt: FieldValue.serverTimestamp() };
@@ -265,11 +254,7 @@ export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true },
     const { uid } = req.data || {};
     if (!uid) throw new HttpsError("invalid-argument", "uid required.");
 
-    const mapping = await db
-      .collection(USERNAMES_COLLECTION)
-      .where("uid", "==", uid)
-      .limit(1)
-      .get();
+    const mapping = await db.collection(USERNAMES_COLLECTION).where("uid", "==", uid).limit(1).get();
 
     await db.runTransaction(async (tx) => {
       if (!mapping.empty) tx.delete(mapping.docs[0].ref);
@@ -281,6 +266,57 @@ export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true },
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     console.error("adminDeleteUser failed:", err);
+    throw new HttpsError("internal", err?.message || "Internal error");
+  }
+});
+
+/* ---------------- Parent ↔ Kids ---------------- */
+export const parentAddKid = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
+  try {
+    requireAuth(req);
+    const caller = req.auth.uid;
+    const { parentUid, kidId, displayName, dob } = req.data || {};
+    if (!parentUid || !displayName) throw new HttpsError("invalid-argument", "parentUid and displayName required.");
+
+    if (caller !== parentUid) {
+      // only admin may add kids for someone else
+      await ensureIsAdmin(req);
+    }
+
+    const id = kidId || db.collection("_").doc().id; // generate ID
+    const kidRef = db.doc(`families/${parentUid}/kids/${id}`);
+    await kidRef.set(
+      {
+        displayName: String(displayName).trim(),
+        dob: dob || null,
+        updatedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true }
+    );
+    return { kidId: id };
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error("parentAddKid failed:", err);
+    throw new HttpsError("internal", err?.message || "Internal error");
+  }
+});
+
+export const parentListKids = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
+  try {
+    requireAuth(req);
+    const caller = req.auth.uid;
+    const { parentUid } = req.data || {};
+    if (!parentUid) throw new HttpsError("invalid-argument", "parentUid required.");
+
+    if (caller !== parentUid) {
+      await ensureIsAdmin(req);
+    }
+
+    const qs = await db.collection(`families/${parentUid}/kids`).orderBy("displayName").get();
+    return qs.docs.map((d) => ({ id: d.id, ...(d.data() || {}) }));
+  } catch (err) {
+    if (err instanceof HttpsError) throw err;
+    console.error("parentListKids failed:", err);
     throw new HttpsError("internal", err?.message || "Internal error");
   }
 });
