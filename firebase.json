@@ -6,6 +6,9 @@
     "trailingSlash": false,
 
     "rewrites": [
+      { "source": "/auth", "destination": "/auth.html" },
+      { "source": "/auth.html", "destination": "/auth.html" },
+
       { "source": "/login", "destination": "/login/index.html" },
       { "source": "/login/**", "destination": "/login/index.html" },
 
@@ -34,6 +37,12 @@
     ],
 
     "headers": [
+      {
+        "source": "**/*.html",
+        "headers": [
+          { "key": "Cache-Control", "value": "no-cache, no-store, must-revalidate" }
+        ]
+      },
       {
         "source": "**",
         "headers": [
