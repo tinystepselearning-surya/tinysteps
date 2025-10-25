@@ -44,7 +44,17 @@ function validateUsername(username?: string | null) {
       "Invalid username. Use 3–20 chars: a–z, 0–9, dot, underscore. No leading/trailing dots, no double dots."
     );
   }
-  const reserved = new Set(["admin", "support", "help", "teacher", "parent", "kid", "rm", "system", "api"]);
+  const reserved = new Set([
+    "admin",
+    "support",
+    "help",
+    "teacher",
+    "parent",
+    "kid",
+    "rm",
+    "system",
+    "api",
+  ]);
   if (reserved.has(u)) {
     throw new HttpsError("already-exists", "That username is reserved.");
   }
@@ -98,15 +108,15 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
   const normalizedUsername = validateUsername(username);
   const emailLc = normalizeEmail(email);
 
-  // If username provided, do atomic reservation + create in a transaction.
+  // If username not provided, simple create; else reserve and create in a transaction.
   const newUser = await (async () => {
     if (!normalizedUsername) {
       try {
-        // Build CreateRequest without undefined fields (exactOptionalPropertyTypes)
+        // Build CreateRequest without undefined fields (avoid null for displayName)
         const createReq: admin.auth.CreateRequest = { email, password };
-        if (typeof displayName !== "undefined") {
-          const trimmed = typeof displayName === "string" ? displayName.trim() : "";
-          createReq.displayName = trimmed ? trimmed : null; // string|null
+        if (typeof displayName === "string") {
+          const trimmed = displayName.trim();
+          if (trimmed) createReq.displayName = trimmed; // string only
         }
         return await admin.auth().createUser(createReq);
       } catch (e: any) {
@@ -126,9 +136,9 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       let created: admin.auth.UserRecord;
       try {
         const createReq: admin.auth.CreateRequest = { email, password };
-        if (typeof displayName !== "undefined") {
-          const trimmed = typeof displayName === "string" ? displayName.trim() : "";
-          createReq.displayName = trimmed ? trimmed : null; // string|null
+        if (typeof displayName === "string") {
+          const trimmed = displayName.trim();
+          if (trimmed) createReq.displayName = trimmed; // string only
         }
         created = await admin.auth().createUser(createReq);
       } catch (e: any) {
@@ -300,14 +310,13 @@ export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
   const uidReq = uid as string;
 
-  // Build UpdateRequest safely (no undefined for string|null fields when present)
+  // Build UpdateRequest safely
   const update: admin.auth.UpdateRequest = {};
   if (typeof displayName !== "undefined") {
     const trimmed = typeof displayName === "string" ? displayName.trim() : "";
-    update.displayName = trimmed ? trimmed : null; // string | null
+    // For updateUser, null clears displayName; this is allowed by Admin SDK types.
+    update.displayName = trimmed ? trimmed : null;
   }
-  // If you decide to add photoURL/phoneNumber later, follow the same pattern:
-  // if (typeof photoURL !== "undefined") update.photoURL = photoURL?.trim() || null;
 
   if (Object.keys(update).length > 0) {
     await admin.auth().updateUser(uidReq, update);
@@ -340,17 +349,24 @@ export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true },
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
   const uidReq = uid as string;
 
- // find mapping
-const mapping = await db.collection(USERNAMES_COLLECTION)
-  .where("uid", "==", uidReq)
-  .limit(1)
-  .get();
+  // find mapping
+  const mapping = await db
+    .collection(USERNAMES_COLLECTION)
+    .where("uid", "==", uidReq)
+    .limit(1)
+    .get();
 
-await db.runTransaction(async (tx) => {
-  // Safely access the first doc
-  const first = mapping.docs.length > 0 ? mapping.docs[0] : null;
-  if (first) {
-    tx.delete(first.ref);
-  }
-  tx.delete(db.doc(`${USERS_COLLECTION}/${uidReq}`));
+  // delete username mapping + user profile in a transaction
+  await db.runTransaction(async (tx) => {
+    const first = mapping.docs.length > 0 ? mapping.docs[0] : null;
+    if (first) {
+      tx.delete(first.ref);
+    }
+    tx.delete(db.doc(`${USERS_COLLECTION}/${uidReq}`));
+  });
+
+  // delete auth user (after profile clean-up)
+  await admin.auth().deleteUser(uidReq);
+
+  return { ok: true, uid: uidReq };
 });
