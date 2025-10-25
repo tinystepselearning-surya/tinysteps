@@ -81,40 +81,32 @@ body {
   z-index: 10;
   display: flex;
   align-items: center;
-  gap: var(--space-3); /* replaces inline gap */
   padding: var(--space-3) var(--space-4);
   background: var(--brand-bg);
   border-bottom: 1px solid var(--card-border);
 }
 
-/* Brand group */
-.brand {
+.topbar-left,
+.topbar-right {
+  gap: var(--space-3);
+}
+.portal-brand__name { color: #f97316; }
+.portal-brand__meta strong { font-size: var(--fs-16); color: var(--brand-text); }
+.portal-brand__note { font-size: var(--fs-12); color: var(--brand-muted); }
+
+.topbar-right {
   display: flex;
   align-items: center;
-  gap: 10px; /* replaces inline gap */
 }
 
-.logo-circle {
-  width: 36px;
-  height: 36px;
-  border-radius: 999px;
-  display: grid;
-  place-items: center;
-  font-weight: 700;
-  background: #ffedd5; /* soft peach */
-  color: #9a3412;      /* warm brown */
-}
-
-.brand-text {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.1;
-}
-.brand-text strong {
-  font-size: var(--fs-16);
-}
-.brand-text .muted {
+.topbar-label {
   font-size: var(--fs-12);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.topbar-select {
+  min-width: 180px;
 }
 
 /* ---------- Form controls & buttons ---------- */

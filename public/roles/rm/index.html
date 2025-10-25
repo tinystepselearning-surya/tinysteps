@@ -28,16 +28,38 @@
 
   <!-- Top bar -->
   <header class="topbar" role="banner">
-    <div class="brand">
-      <div class="logo-circle" aria-hidden="true">TS</div>
-      <span>Relationship Manager</span>
+    <div class="topbar-left">
+      <div class="portal-brand">
+        <a class="portal-brand__link" href="/" aria-label="Tiny Steps home">
+          <img src="/assets/images/logo.png" alt="Tiny Steps" class="portal-brand__logo" width="36" height="36" loading="lazy">
+          <span class="portal-brand__name">Tiny<span class="portal-brand__gap"></span>Steps</span>
+        </a>
+        <span class="portal-brand__label">Relationship Manager</span>
+      </div>
     </div>
 
-    <div class="topbar-actions">
+    <div class="topbar-right">
       <form class="search-wrap" role="search" aria-label="Global search" onsubmit="return false">
         <input id="globalSearch" class="input" type="search" placeholder="Search students, parents, teachers…" aria-label="Search"/>
       </form>
-      <button id="signOutBtn" class="btn" aria-label="Sign out">Sign out</button>
+
+      <div class="profile-menu" id="profileMenu" data-open="false">
+        <button id="profileTrigger" class="profile-trigger" type="button" aria-haspopup="true" aria-expanded="false">
+          <span class="profile-avatar" id="profileAvatar" aria-hidden="true">TS</span>
+          <span class="profile-name" id="profileName">Loading…</span>
+          <svg class="profile-chevron" viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+            <path d="M5.23 7.21a.75.75 0 0 1 1.06.02L10 11.084l3.71-3.854a.75.75 0 0 1 1.08 1.04l-4.24 4.4a.75.75 0 0 1-1.08 0l-4.24-4.4a.75.75 0 0 1 .02-1.06z"/>
+          </svg>
+        </button>
+        <div class="profile-dropdown" id="profileDropdown" role="menu" hidden>
+          <div class="profile-info">
+            <div class="profile-display" id="profileDisplay">Tiny Steps</div>
+            <div class="profile-email" id="profileEmail">—</div>
+            <div class="profile-role" id="profileRole">Relationship Manager</div>
+          </div>
+          <button id="signOutBtn" class="profile-action" type="button">Sign out</button>
+        </div>
+      </div>
     </div>
   </header>
 
