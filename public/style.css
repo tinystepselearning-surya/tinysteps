@@ -25,7 +25,6 @@ body{
 }
 @keyframes bodyFade{ from{opacity:0} to{opacity:1} }
 
-
 img { max-width:100%; display:block; }
 
 /* ===== HEADER ===== */
@@ -70,6 +69,7 @@ img { max-width:100%; display:block; }
   transition:color .2s ease;
 }
 .nav-links a:hover { color:var(--orange); }
+.nav-actions { position: relative; } /* anchor for auth dropdown */
 .nav-cta {
   background:linear-gradient(135deg,var(--orange),var(--orange-dark));
   color:#fff;
@@ -82,6 +82,37 @@ img { max-width:100%; display:block; }
 }
 .nav-cta:hover { filter:brightness(1.08); transform:translateY(-2px); }
 
+/* ===== ACCOUNT DROPDOWN ===== */
+.auth-menu {
+  position:absolute;
+  right:0;
+  top:calc(100% + 8px);
+  background:#fff;
+  border:1px solid #e7eaf2;
+  border-radius:12px;
+  box-shadow:0 10px 24px rgba(0,0,0,.08);
+  padding:8px;
+  min-width:200px;
+  z-index:120;
+}
+.auth-menu[hidden]{ display:none; }
+.auth-menu-item {
+  appearance:none;
+  border:0;
+  background:transparent;
+  width:100%;
+  text-align:left;
+  padding:10px 12px;
+  border-radius:10px;
+  font:inherit;
+  color:var(--ink);
+  cursor:pointer;
+}
+.auth-menu-item:hover,
+.auth-menu-item:focus {
+  outline:none;
+  background:#f5f7fb;
+}
 
 /* ===== UNIVERSAL MOTION ===== */
 @keyframes fadeUp {
@@ -99,8 +130,6 @@ img { max-width:100%; display:block; }
   will-change:transform,opacity;
 }
 
-
-/* Readability overlay for the background image */
 /* ===== HERO (consolidated) ===== */
 .hero{
   position:relative;
@@ -121,7 +150,7 @@ img { max-width:100%; display:block; }
 }
 .hero-bg{
   position:absolute; inset:0;
-  background:url('./assets/images/mainbg.jpg') center/cover no-repeat;
+  background:url('/assets/images/mainbg.jpg') center/cover no-repeat;
   filter:brightness(.65);
   transform-origin:center;
   animation:heroPan 35s ease-in-out infinite alternate;
@@ -153,7 +182,6 @@ img { max-width:100%; display:block; }
   .hero h1{ font-size:clamp(1.4rem,7vw,2rem); line-height:1.15; }
   .hero p { font-size:.95rem; }
 }
-
 
 /* ===== SECTION HEADS ===== */
 .section-head h2 { color:var(--orange-dark); margin-bottom:.3rem; }
@@ -265,7 +293,6 @@ img { max-width:100%; display:block; }
   text-decoration: underline;
 }
 
-
 /* ===== PAGE FADE ===== */
 .fade-page { opacity:0; transition:opacity .6s ease-in-out; }
 .fade-page.loaded { opacity:1; }
@@ -324,10 +351,6 @@ img { max-width:100%; display:block; }
   .wa-btn{ font-size:.9rem; padding:8px 10px; }
   .wa-emoji{ font-size:1em; }
 }
-
-
-
-
 
 /* ===== RESPONSIVE LAYOUTS ===== */
 @media (max-width: 1180px){
@@ -399,6 +422,7 @@ img { max-width:100%; display:block; }
     transform: none !important;
   }
 }
+
 .hero h1{
   word-break: normal;
   overflow-wrap: anywhere; /* allows very long words to wrap */
