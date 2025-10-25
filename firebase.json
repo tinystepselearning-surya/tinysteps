@@ -28,12 +28,6 @@
 
       { "source": "/roles/kid", "destination": "/roles/kid/index.html" },
       { "source": "/roles/kid/**", "destination": "/roles/kid/index.html" }
-
-      /* NOTE:
-         - No catch-all "**" rewrite.
-         - No "/" rewrite needed; Firebase serves /index.html automatically.
-         - Public pages like /main/book-demo/ and /main/courses/* will now serve their actual files.
-      */
     ],
 
     "headers": [
@@ -106,7 +100,10 @@
     ],
 
     "redirects": [
-      { "source": "/index.html", "destination": "/", "type": 301 }
+      { "source": "/index.html", "destination": "/", "type": 301 },
+      { "source": "/rm", "destination": "/roles/rm/", "type": 301 },
+      { "source": "/teacher", "destination": "/roles/teacher/", "type": 301 },
+      { "source": "/parent/", "destination": "/roles/parent/", "type": 301 }
     ]
   }
 }
