@@ -23,9 +23,11 @@ type CallableRequestWithAuth<T> = CallableRequest<T> & {
   auth: NonNullable<CallableRequest<T>["auth"]>;
 };
 
-type UsernameDoc = {
-  uid: string;
+type UsernameReservationDoc = {
+  status: "reserved" | "active";
+  uid?: string;
   email: string;
+  reservedAt?: FirestoreFieldValue;
   createdAt?: FirestoreFieldValue;
   updatedAt?: FirestoreFieldValue;
 };
@@ -205,15 +207,22 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     const safeName = displayName == null ? undefined : String(displayName).trim() || undefined;
     const phoneSafe = phone == null ? null : String(phone).trim() || null;
     const dobSafe = dob == null ? null : String(dob).trim() || null;
-    const unameRef: DocumentReference<UsernameDoc> | null = uname
-      ? (db.doc(`${USERNAMES_COLLECTION}/${uname}`) as DocumentReference<UsernameDoc>)
+    const unameRef: DocumentReference<UsernameReservationDoc> | null = uname
+      ? (db.doc(`${USERNAMES_COLLECTION}/${uname}`) as DocumentReference<UsernameReservationDoc>)
       : null;
 
     if (unameRef) {
-      const existing = await unameRef.get();
-      if (existing.exists) {
-        throw new HttpsError("already-exists", "Username taken.");
-      }
+      await db.runTransaction(async (tx) => {
+        const snap = await tx.get(unameRef);
+        if (snap.exists) {
+          throw new HttpsError("already-exists", "Username taken.");
+        }
+        tx.set(unameRef, {
+          status: "reserved",
+          email: emailLc,
+          reservedAt: serverTimestamp(),
+        });
+      });
     }
 
     const createRequest: CreateRequest = {
@@ -223,8 +232,11 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     if (safeName !== undefined) {
       createRequest.displayName = safeName;
     }
+    if (phoneSafe) {
+      createRequest.phoneNumber = phoneSafe;
+    }
 
-    let record: UserRecord | null = null;
+    let record: UserRecord;
     try {
       record = await auth.createUser(createRequest);
 
@@ -248,31 +260,31 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
         { merge: true }
       );
       if (unameRef) {
-        batch.create(unameRef, {
-          uid: record.uid,
-          email: emailLc,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
+        batch.set(
+          unameRef,
+          {
+            status: "active",
+            uid: record.uid,
+            email: emailLc,
+            createdAt: serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true }
+        );
       }
       await batch.commit();
 
       return await userToDTO(await auth.getUser(record.uid));
     } catch (err) {
-      if (record) {
+      if (unameRef) {
         try {
-          await auth.deleteUser(record.uid);
+          await unameRef.delete();
         } catch (cleanupErr) {
-          console.warn("Failed to cleanup user after adminCreateUser error", cleanupErr);
+          console.warn("Failed to cleanup username reservation", cleanupErr);
         }
       }
       const error = err as { code?: string; errorInfo?: { code?: string } } & Error;
       const code = error.code || error.errorInfo?.code || "";
-      const fsCodeRaw = error.code ?? error.errorInfo?.code ?? "";
-      const fsCode = String(fsCodeRaw).toLowerCase().replace(/_/g, "-");
-      if (unameRef && (fsCode === "already-exists" || fsCode === "6")) {
-        throw new HttpsError("already-exists", "Username taken.");
-      }
       if (code === "auth/email-already-exists") {
         throw new HttpsError("already-exists", "Email already in use.");
       }
@@ -481,7 +493,7 @@ export const resolveUsername = onCall({ region: REGION, enforceAppCheck: true },
     if (!doc.exists) {
       throw new HttpsError("not-found", "No such username.");
     }
-    const data = doc.data() as UsernameDoc | undefined;
+    const data = doc.data() as UsernameReservationDoc | undefined;
     return { email: data?.email ?? null };
   } catch (err) {
     if (err instanceof HttpsError) throw err;
