@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width,initial-scale=1"/>
+  <title>Tiny Steps — Sign in</title>
+  <meta name="robots" content="noindex,nofollow"/>
+
+  <link rel="stylesheet" href="/shared/ui.css"/>
+
+  <style>
+    :root { --brand:#4c7dff; --bg:#f7f8fb; }
+    body{background:var(--bg);min-height:100dvh;display:grid;place-items:center;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+    .card{background:#fff;max-width:420px;width:92%;padding:24px 20px;border-radius:14px;box-shadow:0 10px 25px rgba(0,0,0,.06)}
+    h1{font-size:20px;margin:0 0 12px}
+    p{color:#5b6575;margin:0 0 16px;font-size:14px}
+    .btn{display:flex;align-items:center;justify-content:center;gap:8px;width:100%;padding:12px 14px;border-radius:12px;border:1px solid #e7eaf2;background:#fff;cursor:pointer;font-weight:600}
+    .btn.primary{background:var(--brand);color:#fff;border-color:var(--brand)}
+    .muted{font-size:12px;color:#7a8394;margin-top:10px}
+    .hide{display:none}
+  </style>
+
+  <script type="module">
+    import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
+    import { getAuth, onAuthStateChanged, signInWithPopup, GoogleAuthProvider, signInWithEmailAndPassword } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
+
+    // === Project config (same as your teacher page) ===
+    const firebaseConfig = {
+      apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
+      authDomain: "tinystepselearning-surya.firebaseapp.com",
+      projectId: "tinystepselearning-surya",
+      appId: "1:123:web:abc" // value not used here; ok if placeholder
+    };
+
+    if (!getApps().length) initializeApp(firebaseConfig);
+    const auth = getAuth();
+
+    // --- Helpers ---
+    function getNextPath() {
+      const url = new URL(window.location.href);
+      const raw = url.searchParams.get("next") || "/parents";
+      // allow only same-origin relative paths, no protocol, no //, no http
+      if (!raw.startsWith("/")) return "/parents";
+      if (raw.startsWith("//")) return "/parents";
+      if (raw.includes("http://") || raw.includes("https://")) return "/parents";
+      return raw;
+    }
+    function goto(p){ window.location.replace(p); }
+
+    // UI
+    const $ = (s)=>document.querySelector(s);
+    const nextPath = getNextPath();
+    $("#next").textContent = nextPath;
+
+    // Already signed in? Go straight to next
+    onAuthStateChanged(auth, (user) => {
+      if (user) goto(nextPath);
+      else $("#panel").classList.remove("hide");
+    });
+
+    // Google popup
+    $("#google").addEventListener("click", async () => {
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        goto(nextPath);
+      } catch (e) {
+        alert(e?.message || "Google sign-in failed");
+      }
+    });
+
+    // (Optional) Basic email sign-in form
+    $("#emailForm").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const email = $("#email").value.trim();
+      const pass  = $("#pass").value;
+      if (!email || !pass) return;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        goto(nextPath);
+      } catch (e2) {
+        alert(e2?.message || "Email sign-in failed");
+      }
+    });
+  </script>
+</head>
+<body>
+  <main class="card hide" id="panel" role="main" aria-live="polite">
+    <h1>Sign in to continue</h1>
+    <p>After sign-in you’ll be taken to: <strong id="next">/</strong></p>
+
+    <button class="btn primary" id="google" aria-label="Continue with Google">Continue with Google</button>
+
+    <form id="emailForm" style="margin-top:10px">
+      <input id="email" type="email" placeholder="Email" required
+             style="width:100%;padding:10px;border:1px solid #e7eaf2;border-radius:10px;margin:10px 0 6px">
+      <input id="pass" type="password" placeholder="Password" required
+             style="width:100%;padding:10px;border:1px solid #e7eaf2;border-radius:10px;margin:0 0 10px">
+      <button class="btn" type="submit">Sign in with Email</button>
+    </form>
+
+    <p class="muted">Having trouble? Contact support@tinystepslearning.com</p>
+  </main>
+</body>
+</html>
