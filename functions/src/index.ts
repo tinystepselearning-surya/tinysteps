@@ -340,14 +340,17 @@ export const adminDeleteUser = onCall({ region: REGION, enforceAppCheck: true },
   if (!uid) throw new HttpsError("invalid-argument", "uid required.");
   const uidReq = uid as string;
 
-  // find mapping
-  const mapping = await db.collection(USERNAMES_COLLECTION).where("uid", "==", uidReq).limit(1).get();
+ // find mapping
+const mapping = await db.collection(USERNAMES_COLLECTION)
+  .where("uid", "==", uidReq)
+  .limit(1)
+  .get();
 
-  await db.runTransaction(async (tx) => {
-    if (!mapping.empty) tx.delete(mapping.docs[0].ref);
-    tx.delete(db.doc(`${USERS_COLLECTION}/${uidReq}`));
-  });
-
-  await admin.auth().deleteUser(uidReq);
-  return { ok: true };
+await db.runTransaction(async (tx) => {
+  // Safely access the first doc
+  const first = mapping.docs.length > 0 ? mapping.docs[0] : null;
+  if (first) {
+    tx.delete(first.ref);
+  }
+  tx.delete(db.doc(`${USERS_COLLECTION}/${uidReq}`));
 });
