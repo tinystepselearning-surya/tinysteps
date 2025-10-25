@@ -9,14 +9,14 @@
   <link rel="icon" href="/assets/images/logo.png" type="image/png"/>
 
   <!-- Fonts -->
-  <link rel="preconnect" href="https://fonts.googleapis.com" />
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@500;700;800;900&display=swap" rel="stylesheet"/>
 
   <!-- Main CSS -->
   <link rel="stylesheet" href="/style.css"/>
 
-  <!-- Main JS (no inline handlers anywhere; let this attach listeners) -->
+  <!-- Main JS (no inline handlers; listeners attach inside) -->
   <script src="/script.js" defer></script>
 </head>
 
@@ -35,19 +35,17 @@
         <span class="brand-name">Tiny<span class="gap"></span>Steps</span>
       </a>
 
-     <nav class="nav-links" aria-label="Primary">
- 
-  <a href="/Surya/">Surya</a>
-  <!-- New: portals -->
-  <a href="/roles/parent/">Parent</a>
-  <a href="/roles/teacher/">Teacher</a>
-  <a href="/roles/rm/">RM</a>
-  <a href="/roles/kid/">Kid</a>
-</nav>
+      <nav class="nav-links" aria-label="Primary">
+        <!-- Role portals: use exact slash-safe paths -->
+        <a href="/roles/parent">Parent</a>
+        <a href="/roles/teacher">Teacher</a>
+        <a href="/roles/rm">RM</a>
+        <a href="/roles/kid">Kid</a>
+      </nav>
 
       <div class="nav-actions">
         <a class="nav-cta" href="/main/book-demo/">Book Trial</a>
-        <!-- Filled/controlled by script.js (e.g., “Sign in” / user name) -->
+        <!-- Filled by script.js (e.g., “Sign in” / user name); keep as a button for CSP -->
         <button id="authBtn" class="nav-cta secondary" type="button" aria-live="polite">Sign in</button>
       </div>
     </div>
