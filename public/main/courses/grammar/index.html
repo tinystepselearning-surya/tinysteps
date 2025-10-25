@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"/>
+  <meta name="viewport" content="width=device-width, initial-scale=1"/>
+  <title>Grammar & Writing — Tiny Steps</title>
+  <meta name="description" content="Build clear sentences, punctuation skills, and creative writing—through fun."/>
+  <link rel="icon" href="/assets/images/logo.png" type="image/png"/>
+  <link rel="stylesheet" href="/style.css"/>
+  <script src="/script.js" defer></script>
+</head>
+<body class="fade-page smooth-scroll">
+  <!-- Header (same as above) -->
+  <header class="site-header" role="banner">
+    <div class="nav-wrap">
+      <a class="brand" href="/" aria-label="Tiny Steps Home">
+        <img src="/assets/images/logo.png" alt="Tiny Steps Logo" width="40" height="40" loading="eager">
+        <span class="brand-name">Tiny<span class="gap"></span>Steps</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="/roles/parent/">Parent</a>
+        <a href="/roles/teacher/">Teacher</a>
+        <a href="/roles/rm/">RM</a>
+        <a href="/roles/kid/">Kid</a>
+      </nav>
+      <div class="nav-actions">
+        <a class="nav-cta" href="/main/book-demo/">Book Trial</a>
+        <button id="authBtn" class="nav-cta secondary" type="button" aria-live="polite">Sign in</button>
+      </div>
+    </div>
+  </header>
+
+  <main id="scroll-container">
+    <section class="hero" aria-labelledby="gr-title">
+      <div class="hero-bg" aria-hidden="true"></div>
+      <div class="hero-content">
+        <h1 id="gr-title">Grammar & Writing</h1>
+        <p class="slide-left">Word power + sentence sense → confident young writers.</p>
+      </div>
+    </section>
+
+    <section class="courses slide-in" aria-labelledby="gr-what">
+      <div class="section-head">
+        <h2 id="gr-what">What we cover</h2>
+        <p class="muted">Parts of speech, punctuation, sentence types, paragraphs, and creative writing prompts.</p>
+      </div>
+      <div class="why-grid">
+        <article class="why-card slide-in visible">
+          <img src="/assets/images/grammar.jpg" alt="Grammar practice" loading="lazy" width="640" height="420"/>
+          <h3>Sentence Builders</h3>
+          <p>From simple to complex sentences with clarity and flow.</p>
+        </article>
+        <article class="why-card slide-in visible">
+          <img src="/assets/images/joyfullearning.jpg" alt="Activities" loading="lazy" width="640" height="420"/>
+          <h3>Fun Prompts</h3>
+          <p>Games and prompts to spark imagination and accuracy.</p>
+        </article>
+        <article class="why-card slide-in visible">
+          <img src="/assets/images/professionalteachers.jpg" alt="Teacher help" loading="lazy" width="640" height="420"/>
+          <h3>Personal Feedback</h3>
+          <p>Actionable suggestions to improve structure and style.</p>
+        </article>
+      </div>
+      <p style="margin-top:2rem;">
+        <a class="btn" href="/main/book-demo/">Book a Free Trial</a>
+      </p>
+    </section>
+  </main>
+
+  <!-- Footer + WhatsApp (same as phonics page) -->
+  <footer class="site-footer" role="contentinfo">
+    <div class="wrap">
+      <div class="footer-left">© <span id="y"></span> Tiny Steps Learning</div>
+      <nav class="footer-links" aria-label="Footer">
+        <a href="/">Home</a><span aria-hidden="true">·</span>
+        <a href="/roles/kid/">For Kids</a><span aria-hidden="true">·</span>
+        <a href="/roles/parent/">For Parents</a><span aria-hidden="true">·</span>
+        <a href="/roles/teacher/">For Teachers</a><span aria-hidden="true">·</span>
+        <a href="/privacy.html">Privacy Policy</a><span aria-hidden="true">·</span>
+        <a href="/terms.html">Terms of Service</a>
+      </nav>
+    </div>
+  </footer>
+
+  <div id="whatsapp-widget" aria-live="polite">
+    <div id="whatsapp-popup" role="dialog" aria-label="Chat prompt" aria-modal="false">
+      <button id="popup-close" aria-label="Close">&times;</button>
+      <p class="wa-greet"><strong>Questions?</strong><br>We’ll guide you to the right level.</p>
+      <a href="https://wa.me/919666095553" target="_blank" rel="noopener" class="btn wa-btn" aria-label="Chat on WhatsApp">
+        <span class="wa-emoji" aria-hidden="true">💬</span> Chat on WhatsApp
+      </a>
+    </div>
+    <button id="whatsapp-btn" aria-label="Open WhatsApp Chat"><span class="wa-emoji" aria-hidden="true">💬</span></button>
+  </div>
+</body>
+</html>
