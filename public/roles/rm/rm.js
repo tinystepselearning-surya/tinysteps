@@ -1,4 +1,4 @@
-// Tiny Steps — RM Front-End (v1.1, Assignments + Monitor + Students + Communication)
+// Tiny Steps — RM Front-End (v1.2 safe-guarded)
 // Path: public/roles/rm/rm.js
 
 // ========== Firebase (Modular v11, CDN) ==========
@@ -14,7 +14,7 @@ import {
 const firebaseConfig = {
   apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
   authDomain: "tinystepselearning-surya.firebaseapp.com",
-  projectId: "tinystepselearning-surya",
+  projectId: "tinystepselearning-surya"
 };
 
 // ---- Bootstrap ----
@@ -22,53 +22,73 @@ const app = getApps().length ? getApps()[0] : initializeApp(firebaseConfig);
 const auth = getAuth(app);
 const db = getFirestore(app);
 
-// Optional App Check (only if a real key is supplied via <meta name="app-check-key" content="...">)
+// Optional App Check via <meta name="app-check-key" content="...">
 try {
   const appCheckKey = document.querySelector('meta[name="app-check-key"]')?.content?.trim();
   if (appCheckKey) {
-    initializeAppCheck(app, {
-      provider: new ReCaptchaV3Provider(appCheckKey),
-      isTokenAutoRefreshEnabled: true
-    });
+    initializeAppCheck(app, { provider: new ReCaptchaV3Provider(appCheckKey), isTokenAutoRefreshEnabled: true });
   }
-} catch (e) {
-  console.warn("AppCheck init skipped:", e?.message || e);
-}
+} catch (e) { console.warn("AppCheck init skipped:", e?.message || e); }
 
 // ========== DOM Helpers ==========
-const $ = (sel, root = document) => root.querySelector(sel);
-const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
-const formatDate = (d) => d instanceof Date
-  ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(d)
-  : "";
-const toYyyymmdd = (date = new Date()) => {
-  const y = date.getFullYear();
-  const m = String(date.getMonth() + 1).padStart(2, "0");
-  const d = String(date.getDate()).padStart(2, "0");
+const $  = (sel, root=document) => root.querySelector(sel);
+const $$ = (sel, root=document) => Array.from(root.querySelectorAll(sel));
+const formatDate = (d) => d instanceof Date ? new Intl.DateTimeFormat(undefined, { dateStyle: "medium" }).format(d) : "";
+const toYyyymmdd = (date=new Date()) => {
+  const y = date.getFullYear(); const m = String(date.getMonth()+1).padStart(2,"0"); const d = String(date.getDate()).padStart(2,"0");
   return `${y}${m}${d}`;
 };
-const ellipsize = (str, n = 42) => (str?.length > n ? str.slice(0, n - 1) + "…" : str || "");
+const ellipsize = (str, n=42) => (str?.length>n ? str.slice(0, n-1)+"…" : (str||""));
 
-// ========== Auth Guard (RM only) ==========
+// ========== Auth Guard (RM/Admin only; no premature redirect) ==========
 $("#signOutBtn")?.addEventListener("click", () => signOut(auth));
 
-onAuthStateChanged(auth, async (user) => {
-  if (!user) { location.href = "/"; return; }
+/** Get role from custom claims; if missing, fall back to Firestore users/{uid}.role */
+async function resolveUserRole(user) {
   try {
     const token = await getIdTokenResult(user, true);
-    const role = token.claims?.role;
+    if (token?.claims?.role) return token.claims.role;
+  } catch (e) { console.warn("getIdTokenResult failed:", e?.message || e); }
+
+  try {
+    const udoc = await getDoc(doc(db, "users", user.uid));
+    if (udoc.exists()) {
+      const role = udoc.data()?.role;
+      if (role) return role;
+    }
+  } catch (e) { console.warn("users doc role fetch failed:", e?.message || e); }
+
+  return null;
+}
+
+/** Show sign-in UI instead of kicking back to home */
+function showNeedsAuth() {
+  document.body.classList.add("needs-auth"); // style via CSS to show a “Please sign in” panel
+  // If you prefer redirect to your login:
+  // location.href = "/login/";
+}
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { showNeedsAuth(); return; }
+
+  try {
+    const role = await resolveUserRole(user);
+
     if (role !== "rm" && role !== "admin") {
+      // Now we KNOW they're not allowed; only then redirect
       alert("Access denied. This page is for Relationship Managers.");
       await signOut(auth);
-      location.href = "/";
+      location.href = "/"; // or "/login/"
       return;
     }
+
+    // OK
     initUI(user, role);
   } catch (e) {
-    console.error(e);
+    console.error("Auth guard error:", e);
     alert("Authentication error. Please sign in again.");
     await signOut(auth);
-    location.href = "/";
+    location.href = "/"; // or "/login/"
   }
 });
 
@@ -76,14 +96,7 @@ onAuthStateChanged(auth, async (user) => {
 const state = {
   user: null,
   role: "rm",
-  filters: {
-    teachers: new Set(),
-    status: "active",
-    area: "all",
-    from: null,
-    to: null,
-    search: ""
-  },
+  filters: { teachers: new Set(), status: "active", area: "all", from: null, to: null, search: "" },
   pagination: { assignmentsPage: 1, pageSize: 20, rows: [] },
   currentTicketId: null,
   currentStudentId: null,
@@ -94,6 +107,7 @@ const state = {
 function initUI(user, role) {
   state.user = user;
   state.role = role;
+  document.body.classList.add("ready"); // hide any “please sign in” state
 
   setupTabs();
   setupFilters();
@@ -135,74 +149,70 @@ function setupTabs() {
 // ========== Filters ==========
 function setupFilters() {
   const filterTeacher = $("#filterTeacher");
-  const filterStatus = $("#filterStatus");
-  const filterArea = $("#filterArea");
-  const filterFrom = $("#filterFrom");
-  const filterTo = $("#filterTo");
-  const clearBtn = $("#clearFiltersBtn");
+  const filterStatus  = $("#filterStatus");
+  const filterArea    = $("#filterArea");
+  const filterFrom    = $("#filterFrom");
+  const filterTo      = $("#filterTo");
+  const clearBtn      = $("#clearFiltersBtn");
 
   filterTeacher?.addEventListener("change", () => {
     state.filters.teachers = new Set(Array.from(filterTeacher.selectedOptions).map(o => o.value));
-    renderAssignmentsTable();
-    renderMonitorTeachers(); // re-filter list if present
-    renderStudentsGrid();    // re-filter students
+    renderAssignmentsTable(); renderMonitorTeachers(); renderStudentsGrid();
   });
-  filterStatus?.addEventListener("change", () => {
-    state.filters.status = filterStatus.value;
-    renderAssignmentsTable();
-  });
-  filterArea?.addEventListener("change", () => {
-    state.filters.area = filterArea.value;
-    renderStudentsGrid();
-  });
-  filterFrom?.addEventListener("change", () => {
-    state.filters.from = filterFrom.value ? new Date(filterFrom.value) : null;
-    renderAssignmentsTable();
-  });
-  filterTo?.addEventListener("change", () => {
-    state.filters.to = filterTo.value ? new Date(filterTo.value) : null;
-    renderAssignmentsTable();
-  });
+  filterStatus?.addEventListener("change", () => { state.filters.status = filterStatus.value; renderAssignmentsTable(); });
+  filterArea?.addEventListener("change", () => { state.filters.area = filterArea.value; renderStudentsGrid(); });
+  filterFrom?.addEventListener("change", () => { state.filters.from = filterFrom.value ? new Date(filterFrom.value) : null; renderAssignmentsTable(); });
+  filterTo?.addEventListener("change", () => { state.filters.to   = filterTo.value   ? new Date(filterTo.value)   : null; renderAssignmentsTable(); });
   clearBtn?.addEventListener("click", () => {
     state.filters = { teachers: new Set(), status: "active", area: "all", from: null, to: null, search: "" };
     if (filterTeacher) Array.from(filterTeacher.options).forEach(o => (o.selected = false));
-    if (filterStatus) filterStatus.value = "active";
-    if (filterArea) filterArea.value = "all";
-    if (filterFrom) filterFrom.value = "";
-    if (filterTo) filterTo.value = "";
-    const globalSearch = $("#globalSearch");
-    if (globalSearch) globalSearch.value = "";
-    renderAssignmentsTable();
-    renderStudentsGrid();
-    renderMonitorTeachers();
+    if (filterStatus)  filterStatus.value = "active";
+    if (filterArea)    filterArea.value   = "all";
+    if (filterFrom)    filterFrom.value   = "";
+    if (filterTo)      filterTo.value     = "";
+    const globalSearch = $("#globalSearch"); if (globalSearch) globalSearch.value = "";
+    renderAssignmentsTable(); renderStudentsGrid(); renderMonitorTeachers();
   });
 }
 
 async function loadTeachersForFilters() {
-  const sel = $("#filterTeacher");
-  if (!sel) return;
+  const sel = $("#filterTeacher"); if (!sel) return;
   sel.innerHTML = "";
-  const qTeachers = query(collection(db, "users"), where("role", "==", "teacher"), orderBy("displayName"));
-  const snap = await getDocs(qTeachers);
-  snap.forEach(docu => {
-    const d = docu.data();
-    const option = document.createElement("option");
-    option.value = docu.id;
-    option.textContent = d.displayName || d.email || docu.id;
-    sel.appendChild(option);
-  });
+
+  // Prefer orderBy(displayName) — but fall back if composite index missing
+  try {
+    const qTeachers = query(collection(db, "users"), where("role", "==", "teacher"), orderBy("displayName"));
+    const snap = await getDocs(qTeachers);
+    snap.forEach(docu => {
+      const d = docu.data();
+      const option = document.createElement("option");
+      option.value = docu.id;
+      option.textContent = d.displayName || d.email || docu.id;
+      sel.appendChild(option);
+    });
+  } catch {
+    const qTeachers = query(collection(db, "users"), where("role", "==", "teacher"));
+    const snap = await getDocs(qTeachers);
+    snap.forEach(docu => {
+      const d = docu.data();
+      const option = document.createElement("option");
+      option.value = docu.id;
+      option.textContent = d.displayName || d.email || docu.id;
+      sel.appendChild(option);
+    });
+  }
 }
 
 // ========== Assignments ==========
-const assignmentsTbody = $("#assignmentsTbody");
-const assignPrev = $("#assignPrev");
-const assignNext = $("#assignNext");
-const assignPageInfo = $("#assignPageInfo");
-const btnAssign = $("#btnAssign");
-const assignModal = $("#assignModal");
-const assignForm = $("#assignForm");
-const assignClose = $("#assignClose");
-const assignCancel = $("#assignCancel");
+const assignmentsTbody  = $("#assignmentsTbody");
+const assignPrev        = $("#assignPrev");
+const assignNext        = $("#assignNext");
+const assignPageInfo    = $("#assignPageInfo");
+const btnAssign         = $("#btnAssign");
+const assignModal       = $("#assignModal");
+const assignForm        = $("#assignForm");
+const assignClose       = $("#assignClose");
+const assignCancel      = $("#assignCancel");
 
 btnAssign?.addEventListener("click", openAssignModal);
 assignClose?.addEventListener("click", () => assignModal?.close?.() ?? assignModal?.removeAttribute?.("open"));
@@ -213,29 +223,27 @@ assignNext?.addEventListener("click", () => paginateAssignments(1));
 
 async function loadAssignments() {
   const isAdmin = state.role === "admin";
-  let assignDocs = [];
-
-  // Pull all docs from the "links" collection group and filter to 'assignment'
   const snap = await getDocs(collectionGroup(db, "links"));
+  const assignDocs = [];
+
   for (const docu of snap.docs) {
     if (docu.id !== "assignment") continue;
     const d = docu.data();
     if (!isAdmin && d.rmId !== state.user.uid) continue; // RM sees only theirs
-    // path: students/{sid}/links/assignment
-    const sid = docu.ref.path.split("/")[1];
+    const sid = docu.ref.path.split("/")[1]; // students/{sid}/links/assignment
     assignDocs.push({ sid, ...d });
   }
 
   state.pagination.rows = await Promise.all(assignDocs.map(async a => {
-    const parent = a.parentUid ? await getDoc(doc(db, "users", a.parentUid)) : null;
-    const teacher = a.teacherId ? await getDoc(doc(db, "users", a.teacherId)) : null;
-    const student = await getDoc(doc(db, "students", a.sid));
+    const parent  = a.parentUid  ? await getDoc(doc(db, "users", a.parentUid))   : null;
+    const teacher = a.teacherId  ? await getDoc(doc(db, "users", a.teacherId))   : null;
+    const student =                await getDoc(doc(db, "students", a.sid));
     return {
       ...a,
       studentName: student.exists() ? (student.data().name || a.sid) : a.sid,
-      parentName: parent?.exists() ? (parent.data().displayName || parent.data().email || a.parentUid) : (a.parentUid || "-"),
+      parentName:  parent?.exists() ? (parent.data().displayName  || parent.data().email  || a.parentUid) : (a.parentUid || "-"),
       teacherName: teacher?.exists() ? (teacher.data().displayName || teacher.data().email || a.teacherId) : (a.teacherId || "-"),
-      updatedAt: a.updatedAt?.toDate ? a.updatedAt.toDate() : null,
+      updatedAt:   a.updatedAt?.toDate ? a.updatedAt.toDate() : null
     };
   }));
 
@@ -262,7 +270,7 @@ function renderAssignmentsTable() {
 
   const total = filtered.length;
   const pages = Math.max(1, Math.ceil(total / pageSize));
-  const page = Math.min(assignmentsPage, pages);
+  const page  = Math.min(assignmentsPage, pages);
   const start = (page - 1) * pageSize;
   const slice = filtered.slice(start, start + pageSize);
 
@@ -275,15 +283,15 @@ function renderAssignmentsTable() {
       <td>${r.updatedAt ? formatDate(r.updatedAt) : "-"}</td>
       <td>
         <button class="btn tiny ghost" data-action="reassign" data-sid="${r.sid}">Reassign</button>
-        <button class="btn tiny ghost" data-action="pause" data-sid="${r.sid}">Pause</button>
-        <button class="btn tiny ghost" data-action="end" data-sid="${r.sid}">End</button>
+        <button class="btn tiny ghost" data-action="pause"    data-sid="${r.sid}">Pause</button>
+        <button class="btn tiny ghost" data-action="end"      data-sid="${r.sid}">End</button>
       </td>
     </tr>
   `).join("") || `<tr><td colspan="6">No assignments found.</td></tr>`;
 
-  assignPrev.disabled = page <= 1;
-  assignNext.disabled = page >= pages;
-  assignPageInfo.textContent = `Page ${page} of ${pages}`;
+  if (assignPrev) assignPrev.disabled = page <= 1;
+  if (assignNext) assignNext.disabled = page >= pages;
+  if (assignPageInfo) assignPageInfo.textContent = `Page ${page} of ${pages}`;
 
   assignmentsTbody.querySelectorAll("button[data-action]").forEach(btn => {
     btn.addEventListener("click", () => handleAssignmentAction(btn.dataset.action, btn.dataset.sid));
@@ -309,54 +317,53 @@ async function handleAssignmentAction(action, sid) {
   if (action === "reassign") openAssignModal(sid, snap.data());
 }
 
-async function openAssignModal(sid = null, data = null) {
+async function openAssignModal(sid=null, data=null) {
   const pSel = $("#assignParent");
   const sSel = $("#assignStudent");
   const tSel = $("#assignTeacher");
   const statusSel = $("#assignStatus");
   if (!pSel || !sSel || !tSel) return;
 
-  // parents
+  // Parents
   pSel.innerHTML = "";
   const psnap = await getDocs(query(collection(db, "users"), where("role", "==", "parent")));
   psnap.forEach(u => {
-    const d = u.data();
-    const opt = document.createElement("option");
-    opt.value = u.id;
-    opt.textContent = d.displayName || d.email || u.id;
-    pSel.appendChild(opt);
+    const d = u.data(); const opt = document.createElement("option");
+    opt.value = u.id; opt.textContent = d.displayName || d.email || u.id; pSel.appendChild(opt);
   });
 
-  // students
+  // Students
   sSel.innerHTML = "";
   const studentsSnap = await getDocs(collection(db, "students"));
   studentsSnap.forEach(s => {
-    const d = s.data();
-    const opt = document.createElement("option");
-    opt.value = s.id;
-    opt.textContent = d.name || s.id;
-    sSel.appendChild(opt);
+    const d = s.data(); const opt = document.createElement("option");
+    opt.value = s.id; opt.textContent = d.name || s.id; sSel.appendChild(opt);
   });
 
-  // teachers
+  // Teachers
   tSel.innerHTML = "";
-  const tsnap = await getDocs(query(collection(db, "users"), where("role", "==", "teacher")));
-  tsnap.forEach(t => {
-    const d = t.data();
-    const opt = document.createElement("option");
-    opt.value = t.id;
-    opt.textContent = d.displayName || d.email || t.id;
-    tSel.appendChild(opt);
-  });
+  try {
+    const tsnap = await getDocs(query(collection(db, "users"), where("role", "==", "teacher"), orderBy("displayName")));
+    tsnap.forEach(t => {
+      const d = t.data(); const opt = document.createElement("option");
+      opt.value = t.id; opt.textContent = d.displayName || d.email || t.id; tSel.appendChild(opt);
+    });
+  } catch {
+    const tsnap = await getDocs(query(collection(db, "users"), where("role", "==", "teacher")));
+    tsnap.forEach(t => {
+      const d = t.data(); const opt = document.createElement("option");
+      opt.value = t.id; opt.textContent = d.displayName || d.email || t.id; tSel.appendChild(opt);
+    });
+  }
 
   if (sid && data) {
     sSel.value = sid;
     if (data.parentUid) pSel.value = data.parentUid;
     if (data.teacherId) tSel.value = data.teacherId;
     if (statusSel) statusSel.value = data.status || "active";
-    $("#assignTitle").textContent = "Reassign";
+    $("#assignTitle")?.textContent = "Reassign";
   } else {
-    $("#assignTitle").textContent = "New Assignment";
+    $("#assignTitle")?.textContent = "New Assignment";
   }
 
   if (assignModal?.showModal) assignModal.showModal();
@@ -366,23 +373,18 @@ async function openAssignModal(sid = null, data = null) {
 async function saveAssignment(e) {
   e.preventDefault();
   const parentUid = $("#assignParent")?.value;
-  const sid = $("#assignStudent")?.value;
+  const sid       = $("#assignStudent")?.value;
   const teacherId = $("#assignTeacher")?.value;
-  const status = $("#assignStatus")?.value || "active";
-  const rmId = state.user.uid;
+  const status    = $("#assignStatus")?.value || "active";
+  const rmId      = state.user.uid;
 
-  if (!parentUid || !sid || !teacherId) {
-    alert("Please select Parent, Student, and Teacher.");
-    return;
-  }
+  if (!parentUid || !sid || !teacherId) { alert("Please select Parent, Student, and Teacher."); return; }
 
   const assignRef = doc(db, `students/${sid}/links/assignment`);
   await setDoc(assignRef, {
     parentUid, teacherId, rmId, status,
-    assignedAt: serverTimestamp(),
-    assignedBy: state.user.uid,
-    updatedAt: serverTimestamp(),
-    updatedBy: state.user.uid,
+    assignedAt: serverTimestamp(), assignedBy: state.user.uid,
+    updatedAt: serverTimestamp(), updatedBy: state.user.uid
   }, { merge: true });
 
   await setDoc(doc(db, `teachers/${teacherId}/students/${sid}`), {
@@ -399,12 +401,12 @@ async function saveAssignment(e) {
 }
 
 // ========== Daily Monitor ==========
-const kpiClasses = $("#kpiClasses");
-const kpiMinutes = $("#kpiMinutes");
+const kpiClasses        = $("#kpiClasses");
+const kpiMinutes        = $("#kpiMinutes");
 const kpiActiveTeachers = $("#kpiActiveTeachers");
-const refreshMonitor = $("#refreshMonitor");
+const refreshMonitor    = $("#refreshMonitor");
 const monitorTeachersTbody = $("#monitorTeachersTbody");
-const monitorAlerts = $("#monitorAlerts");
+const monitorAlerts      = $("#monitorAlerts");
 
 refreshMonitor?.addEventListener("click", () => { loadTodayKpis().catch(console.error); });
 
@@ -424,8 +426,7 @@ async function loadTodayKpis() {
       const mins = d.minutesTaught || 0;
       const students = Array.isArray(d.students) ? d.students : [];
       if (count > 0) active += 1;
-      classes += count;
-      minutes += mins;
+      classes += count; minutes += mins;
       rows.push({ teacherId: tdoc.id, teacherName: t.displayName || t.email || tdoc.id, classes: count, minutes: mins, students });
     } else {
       rows.push({ teacherId: tdoc.id, teacherName: t.displayName || t.email || tdoc.id, classes: 0, minutes: 0, students: [] });
@@ -439,9 +440,9 @@ async function loadTodayKpis() {
   await loadMonitorAlerts(rows);
 }
 
-function renderMonitorTeachers(rows = null) {
+function renderMonitorTeachers(rows = []) {
   if (!monitorTeachersTbody) return;
-  let list = rows || [];
+  let list = rows;
 
   const teacherFilter = state.filters.teachers;
   if (teacherFilter.size) list = list.filter(r => teacherFilter.has(r.teacherId));
@@ -486,23 +487,23 @@ async function loadMonitorAlerts(rows) {
 }
 
 // ========== Students ==========
-const studentsGrid = $("#studentsGrid");
-const studentSearch = $("#studentSearch");
-const studentDrawer = $("#studentDrawer");
-const studentDrawerMask = $("#studentDrawerMask");
-const studentDrawerTitle = $("#studentDrawerTitle");
+const studentsGrid        = $("#studentsGrid");
+const studentSearch       = $("#studentSearch");
+const studentDrawer       = $("#studentDrawer");
+const studentDrawerMask   = $("#studentDrawerMask");
+const studentDrawerTitle  = $("#studentDrawerTitle");
 const sdTabs = {
-  progress: $("#sd-tab-progress"),
+  progress:   $("#sd-tab-progress"),
   curriculum: $("#sd-tab-curriculum"),
-  attendance: $("#sd-tab-attendance"),
+  attendance: $("#sd-tab-attendance")
 };
 const sdPanels = {
-  progress: $("#sd-progress"),
+  progress:   $("#sd-progress"),
   curriculum: $("#sd-curriculum"),
-  attendance: $("#sd-attendance"),
+  attendance: $("#sd-attendance")
 };
-const sdProgressList = $("#sdProgressList");
-const sdCurriculumList = $("#sdCurriculumList");
+const sdProgressList    = $("#sdProgressList");
+const sdCurriculumList  = $("#sdCurriculumList");
 const sdAttendanceTbody = $("#sdAttendanceTbody");
 
 studentSearch?.addEventListener("input", () => renderStudentsGrid());
@@ -534,24 +535,24 @@ async function loadStudentsSummaries() {
 
   const rows = [];
   for (const sid of studentIds) {
-    const sDoc = await getDoc(doc(db, "students", sid));
-    const s = sDoc.data() || {};
+    const sDoc   = await getDoc(doc(db, "students", sid));
+    const s      = sDoc.data() || {};
     const assign = await getDoc(doc(db, `students/${sid}/links/assignment`));
-    const a = assign.data() || {};
+    const a      = assign.data() || {};
     const parent = a.parentUid ? await getDoc(doc(db, "users", a.parentUid)) : null;
-    const teacher = a.teacherId ? await getDoc(doc(db, "users", a.teacherId)) : null;
-    const summary = await getDoc(doc(db, `students/${sid}/summary`));
-    const sum = summary.data() || {};
+    const teacher= a.teacherId ? await getDoc(doc(db, "users", a.teacherId)) : null;
+    const summary= await getDoc(doc(db, `students/${sid}/summary`));
+    const sum    = summary.data() || {};
     rows.push({
       sid,
       name: s.name || sid,
-      parentName: parent?.exists() ? (parent.data().displayName || parent.data().email) : "-",
+      parentName:  parent?.exists()  ? (parent.data().displayName || parent.data().email) : "-",
       teacherName: teacher?.exists() ? (teacher.data().displayName || teacher.data().email) : "-",
-      teacherId: a.teacherId || null, // <— so teacher filter works
+      teacherId: a.teacherId || null,
       mastery: {
-        phonics: sum.phonics?.masteryPct ?? 0,
-        grammar: sum.grammar?.masteryPct ?? 0,
-        speaking: sum.speaking?.masteryPct ?? 0,
+        phonics:  sum.phonics?.masteryPct  ?? 0,
+        grammar:  sum.grammar?.masteryPct  ?? 0,
+        speaking: sum.speaking?.masteryPct ?? 0
       }
     });
   }
@@ -582,12 +583,12 @@ function renderStudentsGrid() {
         <button class="btn ghost open-details" data-sid="${r.sid}">Open</button>
       </header>
       <div class="student-metrics">
-        ${metricRow("Phonics", r.mastery.phonics)}
-        ${metricRow("Grammar", r.mastery.grammar)}
+        ${metricRow("Phonics",  r.mastery.phonics)}
+        ${metricRow("Grammar",  r.mastery.grammar)}
         ${metricRow("Speaking", r.mastery.speaking)}
       </div>
       <footer class="student-foot">
-        <button class="btn tiny view-progress" data-sid="${r.sid}">View Progress</button>
+        <button class="btn tiny view-progress"   data-sid="${r.sid}">View Progress</button>
         <button class="btn tiny ghost view-curriculum" data-sid="${r.sid}">View Curriculum</button>
         <button class="btn tiny ghost view-attendance" data-sid="${r.sid}">Attendance</button>
       </footer>
@@ -624,8 +625,8 @@ async function openStudentDrawer(sid) {
       <div class="card">
         <div class="card-title">Mastery</div>
         <div class="student-metrics">
-          ${metricRow("Phonics", sum.phonics?.masteryPct ?? 0)}
-          ${metricRow("Grammar", sum.grammar?.masteryPct ?? 0)}
+          ${metricRow("Phonics",  sum.phonics?.masteryPct  ?? 0)}
+          ${metricRow("Grammar",  sum.grammar?.masteryPct  ?? 0)}
           ${metricRow("Speaking", sum.speaking?.masteryPct ?? 0)}
         </div>
       </div>
@@ -637,10 +638,11 @@ async function openStudentDrawer(sid) {
   `;
 
   // Progress
-  sdProgressList.innerHTML = "Loading…";
+  const sdProgressList = $("#sdProgressList");
+  if (sdProgressList) sdProgressList.innerHTML = "Loading…";
   const progSnap = await getDocs(collection(db, `students/${sid}/progress`));
   const prog = progSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  sdProgressList.innerHTML = prog.map(p => `
+  if (sdProgressList) sdProgressList.innerHTML = prog.map(p => `
     <div class="progress-item">
       <div>
         <div><strong>${ellipsize(p.topic || p.id, 40)}</strong></div>
@@ -652,10 +654,11 @@ async function openStudentDrawer(sid) {
   `).join("") || `<div class="muted">No progress yet.</div>`;
 
   // Curriculum
-  sdCurriculumList.innerHTML = "Loading…";
+  const sdCurriculumList = $("#sdCurriculumList");
+  if (sdCurriculumList) sdCurriculumList.innerHTML = "Loading…";
   const curSnap = await getDocs(collection(db, `students/${sid}/curriculum`));
   const cur = curSnap.docs.map(d => ({ id: d.id, ...d.data() }));
-  sdCurriculumList.innerHTML = cur.map(c => `
+  if (sdCurriculumList) sdCurriculumList.innerHTML = cur.map(c => `
     <div class="curriculum-item">
       <div>
         <div><strong>${ellipsize(c.topic || c.id, 40)}</strong></div>
@@ -667,13 +670,14 @@ async function openStudentDrawer(sid) {
   `).join("") || `<div class="muted">No curriculum entries.</div>`;
 
   // Attendance (last 30 days)
-  sdAttendanceTbody.innerHTML = "";
+  const sdAttendanceTbody = $("#sdAttendanceTbody");
+  if (sdAttendanceTbody) sdAttendanceTbody.innerHTML = "";
   const today = new Date();
   for (let i = 0; i < 30; i++) {
     const dt = new Date(today); dt.setDate(today.getDate() - i);
     const key = toYyyymmdd(dt);
     const row = await getDoc(doc(db, `students/${sid}/attendance/${key}`));
-    if (row.exists()) {
+    if (row.exists() && sdAttendanceTbody) {
       const d = row.data();
       const marker = d.markedBy ? await getDoc(doc(db, "users", d.markedBy)) : null;
       const name = marker?.exists() ? (marker.data().displayName || marker.data().email || d.markedBy) : d.markedBy || "-";
@@ -696,14 +700,14 @@ function closeStudentDrawer() {
 }
 
 // ========== Communication (Tickets) ==========
-const ticketsList = $("#ticketsList");
-const ticketThread = $("#ticketThread");
-const ticketComposer = $("#ticketComposer");
-const ticketMsg = $("#ticketMsg");
-const ticketStatusFilter = $("#ticketStatusFilter");
-const btnNewTicket = $("#btnNewTicket");
-const btnAttach = $("#btnAttach");
-const ticketFile = $("#ticketFile");
+const ticketsList       = $("#ticketsList");
+const ticketThread      = $("#ticketThread");
+const ticketComposer    = $("#ticketComposer");
+const ticketMsg         = $("#ticketMsg");
+const ticketStatusFilter= $("#ticketStatusFilter");
+const btnNewTicket      = $("#btnNewTicket");
+const btnAttach         = $("#btnAttach");
+const ticketFile        = $("#ticketFile");
 
 ticketStatusFilter?.addEventListener("change", () => loadTicketsInbox());
 btnNewTicket?.addEventListener("click", newTicketPrompt);
@@ -714,12 +718,7 @@ ticketComposer?.addEventListener("submit", async (e) => {
   if (!state.currentTicketId) return;
   const text = (ticketMsg.value || "").trim();
   if (!text) return;
-  const msg = {
-    senderRole: "rm",
-    senderUid: state.user.uid,
-    text,
-    createdAt: serverTimestamp()
-  };
+  const msg = { senderRole: "rm", senderUid: state.user.uid, text, createdAt: serverTimestamp() };
   await addDoc(collection(db, `tickets/${state.currentTicketId}/messages`), msg);
   ticketMsg.value = "";
   await openTicket(state.currentTicketId);
@@ -766,8 +765,8 @@ async function loadTicketsInbox() {
   if (!state.currentTicketId && list.length) {
     ticketsList.querySelector("li[data-ticket-id]")?.click();
   } else if (!list.length) {
-    ticketThread.innerHTML = `<div class="muted">No tickets.</div>`;
-    ticketComposer.hidden = true;
+    if (ticketThread) ticketThread.innerHTML = `<div class="muted">No tickets.</div>`;
+    if (ticketComposer) ticketComposer.hidden = true;
   }
 }
 
@@ -780,27 +779,29 @@ function badgeClass(status) {
 
 async function openTicket(ticketId) {
   state.currentTicketId = ticketId;
-  ticketComposer.hidden = false;
+  if (ticketComposer) ticketComposer.hidden = false;
   const tdoc = await getDoc(doc(db, "tickets", ticketId));
-  const t = tdoc.data() || {};
+  const t    = tdoc.data() || {};
   const msnap = await getDocs(query(collection(db, `tickets/${ticketId}/messages`), orderBy("createdAt", "asc")));
-  const msgs = msnap.docs.map(d => ({ id: d.id, ...d.data() }));
+  const msgs  = msnap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-  ticketThread.innerHTML = `
-    <div class="muted" style="margin-bottom:6px">
-      Subject: <strong>${ellipsize(t.subject || "(no subject)", 80)}</strong> ·
-      Student: ${t.studentId || "-"} ·
-      Parent: ${t.parentUid || "-"} ·
-      Teacher: ${t.teacherId || "-"}
-    </div>
-    ${msgs.map(m => renderMsg(m)).join("")}
-  `;
-  ticketThread.scrollTop = ticketThread.scrollHeight;
+  if (ticketThread) {
+    ticketThread.innerHTML = `
+      <div class="muted" style="margin-bottom:6px">
+        Subject: <strong>${ellipsize(t.subject || "(no subject)", 80)}</strong> ·
+        Student: ${t.studentId || "-"} ·
+        Parent: ${t.parentUid || "-"} ·
+        Teacher: ${t.teacherId || "-"}
+      </div>
+      ${msgs.map(m => renderMsg(m)).join("")}
+    `;
+    ticketThread.scrollTop = ticketThread.scrollHeight;
+  }
 }
 
 function renderMsg(m) {
   const role = m.senderRole || "rm";
-  const you = m.senderUid === state.user.uid ? " you" : "";
+  const you  = m.senderUid === state.user.uid ? " you" : "";
   return `
     <div class="msg ${role}${you}">
       <div class="who">${role}${you ? " (you)" : ""}</div>
@@ -811,24 +812,16 @@ function renderMsg(m) {
 }
 
 async function newTicketPrompt() {
-  const subject = prompt("Ticket subject?");
-  if (!subject) return;
-  const studentId = prompt("Student ID?");
-  if (!studentId) return;
+  const subject = prompt("Ticket subject?"); if (!subject) return;
+  const studentId = prompt("Student ID?");   if (!studentId) return;
 
   const assign = await getDoc(doc(db, `students/${studentId}/links/assignment`));
   const a = assign.data() || {};
   const data = {
-    subject,
-    studentId,
-    parentUid: a.parentUid || null,
-    teacherId: a.teacherId || null,
-    rmId: state.user.uid,
-    status: "open",
-    priority: "normal",
-    createdAt: serverTimestamp(),
-    createdBy: state.user.uid,
-    updatedAt: serverTimestamp()
+    subject, studentId,
+    parentUid: a.parentUid || null, teacherId: a.teacherId || null,
+    rmId: state.user.uid, status: "open", priority: "normal",
+    createdAt: serverTimestamp(), createdBy: state.user.uid, updatedAt: serverTimestamp()
   };
   const tdoc = await addDoc(collection(db, "tickets"), data);
   await loadTicketsInbox();
@@ -839,8 +832,7 @@ async function newTicketPrompt() {
 function wireAssignmentsSection() {
   const csvUpload = $("#csvUpload");
   csvUpload?.addEventListener("change", async (e) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const file = e.target.files?.[0]; if (!file) return;
     const text = await file.text();
     const lines = text.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
     let ok = 0, fail = 0;
@@ -867,5 +859,5 @@ function wireAssignmentsSection() {
   });
 }
 function wireMonitorSection() { /* already wired */ }
-function wireStudentsSection() { /* search + buttons wired on render */ }
-function wireCommSection() { /* placeholder to avoid ReferenceError */ }
+function wireStudentsSection() { /* buttons wired on render */ }
+function wireCommSection() { /* placeholder */ }
