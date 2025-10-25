@@ -6,13 +6,13 @@ service cloud.firestore {
     function isSignedIn() {
       return request.auth != null;
     }
-    function role() {
+    function userRole() {
       return isSignedIn() ? request.auth.token.role : null;
     }
-    function isAdmin()   { return role() == 'admin'; }
-    function isTeacher() { return role() == 'teacher'; }
-    function isParent()  { return role() == 'parent'; }
-    function isRM()      { return role() == 'rm'; }
+    function isAdmin()   { return userRole() == 'admin'; }
+    function isTeacher() { return userRole() == 'teacher'; }
+    function isParent()  { return userRole() == 'parent'; }
+    function isRM()      { return userRole() == 'rm'; }
 
     // Families helper (for families/{parentUid}/kids/* structure)
     function isParentUid(parentUid) {
@@ -39,13 +39,13 @@ service cloud.firestore {
 
     /* ======================== Public / Shared ======================== */
 
-    // Glimpse samples — public read (set to isSignedIn() if needed)
+    // Glimpse samples — public read (flip to isSignedIn() if you want gated)
     match /samples/{doc=**} {
       allow read:  if true;
       allow write: if false;
     }
 
-    // App config / picklists (readable by any signed-in user; write only admin)
+    // App config / picklists (read by any signed-in; write only admin)
     match /config/{doc=**} {
       allow read:  if isSignedIn();
       allow write: if isAdmin();
@@ -66,7 +66,7 @@ service cloud.firestore {
     }
 
     /* ======================== Families (parent-managed kid cards) ======================== */
-    // You’re using families/{parentUid}/kids/{kidId} for parent-visible kid cards.
+    // families/{parentUid}/kids/{kidId}
     match /families/{parentUid} {
       // Parent can see their own subtree; admin can see all.
       allow read:  if isAdmin() || isParentUid(parentUid);
@@ -78,8 +78,8 @@ service cloud.firestore {
         allow read:  if isAdmin() || isParentUid(parentUid);
         allow create, update, delete: if isAdmin();
 
-        // Any nested items under a kid (if you add later)
-        match /{sub=**}/{doc} {
+        // Any deeper nested items under a kid (catch-all)
+        match /{path=**} {
           allow read:  if isAdmin() || isParentUid(parentUid);
           allow create, update, delete: if isAdmin();
         }
@@ -96,7 +96,7 @@ service cloud.firestore {
       // Create/Delete: only admin (teachers update subdocs like attendance/progress)
       allow create, delete: if isAdmin();
 
-      // Update: admin or the assigned teacher (e.g., to patch top-level fields if you ever expose any)
+      // Update: admin or the assigned teacher (for top-level fields if you add any later)
       allow update: if isAdmin() || (isTeacher() && teacherOf(studentId));
 
       // Links (assignment doc)
@@ -131,7 +131,7 @@ service cloud.firestore {
                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
         function validStatus() {
-          return request.resource.data.status in ['not_started','in_progress','completed'];
+          return ['not_started','in_progress','completed'].hasAny([request.resource.data.status]);
         }
 
         // Create/Update must include a valid status; admin or assigned teacher
@@ -148,10 +148,12 @@ service cloud.firestore {
                      || (isSignedIn() && (teacherOf(studentId) || rmOf(studentId) || parentOf(studentId)));
 
         function validMastery() {
-          return request.resource.data.mastery in ['not_started','emerging','developing','proficient','mastered'];
+          return ['not_started','emerging','developing','proficient','mastered']
+                   .hasAny([request.resource.data.mastery]);
         }
         function validScoreBand() {
-          return request.resource.data.scoreBand in ['0-20','21-40','41-60','61-80','81-100'];
+          return ['0-20','21-40','41-60','61-80','81-100']
+                   .hasAny([request.resource.data.scoreBand]);
         }
         // area/subskill optional in rules; validate bands when provided
         allow create, update: if (request.resource.data.mastery == null || validMastery())
