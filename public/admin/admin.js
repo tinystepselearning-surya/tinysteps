@@ -1,350 +1,206 @@
-// ===============================
-// Tiny Steps — Admin Front-End
-// ===============================
-import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
-import {
-  getAuth, onAuthStateChanged, getIdTokenResult,
-  signOut as fbSignOut, sendPasswordResetEmail
-} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
-import { getFunctions, httpsCallable } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-functions.js";
-import {
-  initializeAppCheck,
-  ReCaptchaV3Provider
-} from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Tiny Steps — Admin</title>
 
-// --- Firebase config (yours) ---
-const firebaseConfig = {
-  apiKey: "AIzaSyBxLOnu1Se8w8bDzh4LytpFN6JLUh1CCTs",
-  authDomain: "tinystepselearning-surya.firebaseapp.com",
-  projectId: "tinystepselearning-surya",
-  storageBucket: "tinystepselearning-surya.appspot.com",
-  messagingSenderId: "449171623883",
-  appId: "1:449171623883:web:2876854df8ec3f78b3704e",
-  measurementId: "G-4TPT04CQRL"
-};
+  <!-- Keep admin pages out of search results -->
+  <meta name="robots" content="noindex, nofollow" />
+  <!-- Avoid caching sensitive admin UI -->
+  <meta http-equiv="Cache-Control" content="no-store" />
+  <meta name="color-scheme" content="light dark" />
 
-const app  = initializeApp(firebaseConfig);
-const RECAPTCHA_SITE_KEY = "6LdTsPMrAAAAAP42m-LXFw80Jz4Ip8ut2Ta_TBwc";
+  <link rel="stylesheet" href="/admin/admin.css" />
+  <link rel="icon" href="/favicon.ico"/>
+</head>
+<body>
 
-try {
-  initializeAppCheck(app, {
-    provider: new ReCaptchaV3Provider(RECAPTCHA_SITE_KEY),
-    isTokenAutoRefreshEnabled: true
-  });
-  console.log("App Check initialized (reCAPTCHA v3)");
-} catch (e) {
-  console.warn("App Check init failed:", e);
-}
+  <noscript>
+    <div style="padding:12px;background:#fee;border:1px solid #fbb;color:#900;margin:12px;border-radius:8px;">
+      JavaScript is required for the Tiny Steps admin.
+    </div>
+  </noscript>
 
-const auth = getAuth(app);
-const functions = getFunctions(app, "asia-south1");
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-circle">TS</div>
+      <strong>Tiny Steps Admin</strong>
+    </div>
+    <div class="row gap">
+      <!-- Light mode toggle (optional; JS handles if present) -->
+      <button id="darkToggle" class="btn ghost" aria-pressed="false" title="Toggle light mode">☀︎</button>
+      <!-- Inline fallback so sign-out still works even if listeners fail -->
+<button id="signOutBtn" class="btn ghost">Sign out</button>
+    </div>
+  </header>
 
-// ---------- DOM helpers ----------
-const $  = (s, r=document) => r.querySelector(s);
-const $$ = (s, r=document) => [...r.querySelectorAll(s)];
-const toastEl   = $('#toast');
-const roleModal = $('#roleModal');
-const editModal = $('#editModal');
+  <main class="wrap">
+    <!-- Quick stats -->
+    <section class="grid-3">
+      <div class="card stat">
+        <div class="muted">Total users</div>
+        <div id="statTotal" class="stat-num">0</div>
+      </div>
+      <div class="card stat">
+        <div class="muted">Teachers</div>
+        <div id="statTeachers" class="stat-num">0</div>
+      </div>
+      <div class="card stat">
+        <div class="muted">Parents</div>
+        <div id="statParents" class="stat-num">0</div>
+      </div>
+    </section>
 
-function setText(el, v){ if (el) el.textContent = String(v); }
+    <!-- Create user -->
+    <section class="card">
+      <div class="card-head">
+        <h2 style="margin:0;">Create user</h2>
+      </div>
+      <form id="createUserForm" class="form-grid" autocomplete="off">
+        <label>Name
+  <input name="displayName" class="input" autocomplete="name" required />
+</label>
 
-function toast(msg){
-  if (!toastEl) return;
-  setText(toastEl, msg);
-  toastEl.classList.add('show');
-  clearTimeout(toastEl._t);
-  toastEl._t = setTimeout(()=> toastEl.classList.remove('show'), 2400);
-}
+<label>Email
+  <input name="email" type="email" class="input" autocomplete="email" required />
+</label>
 
-function button(label){
-  const b=document.createElement('button');
-  b.className='btn ghost';
-  b.textContent=label;
-  return b;
-}
-function escapeHtml(s){
-  return (s || '').replace(/[&<>"']/g, c => ({
-    "&": "&amp;",
-    "<": "&lt;",
-    ">": "&gt;",
-    '"': "&quot;",
-    "'": "&#39;"
-  }[c]));
-}
-function errMsg(err){
-  return err?.message || err?.code || err?.details || "Failed";
-}
+<label>Username (optional)
+  <input
+    name="username"
+    class="input"
+    placeholder="e.g. ved.r"
+    pattern="^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$"
+    title="3–20 characters. Use lowercase letters, numbers, dot, or underscore. No leading/trailing dot and no double dots."
+    inputmode="latin"
+    autocapitalize="none"
+    spellcheck="false"
+  />
+</label>
 
-// Optional: light mode
-const root = document.documentElement;
-const darkToggle = $('#darkToggle');
-function setMode(light){
-  root.classList.toggle('light', light);
-  if (darkToggle) darkToggle.setAttribute('aria-pressed', String(light));
-}
-setMode(localStorage.getItem('ts-mode') === 'light');
-darkToggle?.addEventListener('click', ()=>{
-  const next = !root.classList.contains('light');
-  setMode(next);
-  localStorage.setItem('ts-mode', next ? 'light' : 'dark');
-});
+<label>Password
+  <input name="password" type="password" class="input" autocomplete="new-password" required />
+</label>
 
-// ---------- Auth guard: Admin-only ----------
-onAuthStateChanged(auth, async (user) => {
-  if (!user) { window.location.href = '/admin/login.html'; return; }
-  try {
-    // Force refresh to pull latest custom claims after role changes
-    const token = await getIdTokenResult(user, /*forceRefresh=*/true);
-    if (token.claims.role !== 'admin') {
-      await fbSignOut(auth);
-      alert('Admin access only.');
-      window.location.href = '/';
-      return;
-    }
-    await refreshUsers();
-  } catch (e) {
-    console.error(e);
-    await fbSignOut(auth);
-    window.location.href = '/admin/login.html';
-  }
-});
+<label>Role
+  <select name="role" class="input" required>
+    <option>admin</option>
+    <option>rm</option>
+    <option>teacher</option>
+    <option>parent</option>
+    <option>kid</option>
+  </select>
+</label>
 
-// Sign out + global fallback
-async function doSignOut(){
-  try { await fbSignOut(auth); } finally { window.location.href = '/admin/login.html'; }
-}
-$('#signOutBtn')?.addEventListener('click', doSignOut);
-window.tsSignOut = doSignOut; // fallback
+<label>Phone
+  <input name="phone" class="input" placeholder="+91..." autocomplete="tel" inputmode="tel" />
+</label>
 
-// ===============================
-// Create User
-// ===============================
-$('#createUserForm')?.addEventListener('submit', async (e) => {
-  e.preventDefault();
-  const f = e.currentTarget;
-  const submitBtn = f.querySelector('button[type="submit"]');
+<label>Date of Birth
+  <input name="dob" class="input" type="date" autocomplete="bday" />
+</label>
 
-  const payload = {
-    displayName: (f.displayName?.value || '').trim(),
-    email:       (f.email?.value || '').trim(),
-    password:    (f.password?.value || '').trim(),
-    role:        (f.role?.value || 'parent'),
-    phone:       (f.phone?.value || '').trim(),
-    dob:         f.dob?.value || '',
-    username:    (f.username?.value || '').trim() || null   // ✅ keep comma above (after dob)
-  };
 
-  setText($('#createStatus'), 'Creating…');
-  if (submitBtn) submitBtn.disabled = true;
+        <div style="grid-column:1 / -1" class="row gap">
+          <button class="btn primary" type="submit">Create user</button>
+          <span id="createStatus" class="muted" aria-live="polite"></span>
+        </div>
+      </form>
+    </section>
 
-  try {
-    const callable = httpsCallable(functions, 'adminCreateUser');
-    const { data } = await callable(payload);
-    setText($('#createStatus'), `✅ Created ${data.email} (${data.role})`);
-    f.reset();
-    await refreshUsers();
-  } catch (err) {
-    const msg = errMsg(err);
-    setText($('#createStatus'), `❌ ${msg}`);
-  } finally {
-    if (submitBtn) submitBtn.disabled = false;
-  }
-});
+    <!-- Users list -->
+    <section class="card">
+      <div class="card-head">
+        <h2 style="margin:0;">Users</h2>
+      </div>
 
-// ===============================
-// Users table
-// ===============================
-let pageToken = null, nextToken = null, currUsers = [];
+      <div class="row gap" style="margin-bottom:12px;">
+        <input id="searchInput" class="input" placeholder="Search name or email…" />
+        <select id="roleFilter" class="input" style="max-width:220px;">
+          <option value="">All roles</option>
+          <option>admin</option>
+          <option>rm</option>
+          <option>teacher</option>
+          <option>parent</option>
+          <option>kid</option>
+        </select>
+        <button id="refreshBtn" class="btn ghost">Refresh</button>
+      </div>
 
-async function fetchUsers(token){
-  const callable = httpsCallable(functions, 'adminListUsers');
-  const { data } = await callable({ pageToken: token || null });
-  nextToken = data?.nextPageToken || null;
-  return data?.users || [];
-}
+      <div class="table-wrap">
+        <table class="table" id="usersTable" aria-live="polite">
+          <thead>
+  <tr>
+    <th>Name</th>
+    <th>Email</th>
+    <th>Username</th> <!-- NEW -->
+    <th>Role</th>
+    <th>Phone</th>
+    <th>DOB</th>
+    <th>Status</th>
+    <th>Actions</th>
+  </tr>
+</thead>
+<tbody id="usersTbody">
+  <tr><td colspan="8" class="muted">Loading…</td></tr> <!-- 7 → 8 -->
+</tbody>
 
-function renderStats(list){
-  setText($('#statTotal'),    list.length);
-  setText($('#statTeachers'), list.filter(u => u.role === 'teacher').length);
-  setText($('#statParents'),  list.filter(u => u.role === 'parent').length);
-}
+        </table>
+      </div>
 
-function renderTable(list){
-  const q  = ($('#searchInput')?.value || '').trim().toLowerCase();
-  const rf = $('#roleFilter')?.value || '';
-  const filtered = list.filter(u => {
-   const hit = (u.email || '').toLowerCase().includes(q) ||
-            (u.displayName || '').toLowerCase().includes(q) ||
-            (u.username || '').toLowerCase().includes(q);
+      <footer class="table-foot">
+        <button id="prevPage" class="btn ghost" disabled>Prev</button>
+        <span id="pageInfo" class="muted">Page 1</span>
+        <button id="nextPage" class="btn ghost" disabled>Next</button>
+      </footer>
+    </section>
+  </main>
 
-    const roleOk = !rf || u.role === rf;
-    return hit && roleOk;
-  });
+  <!-- Modal: Set role -->
+  <dialog id="roleModal" class="modal">
+    <form method="dialog" class="modal-card" id="roleForm">
+      <h3 style="margin-top:0;">Set role</h3>
+      <p id="roleUserEmail" class="muted"></p>
+      <select id="roleSelect" class="input" required>
+        <option>admin</option>
+        <option>rm</option>
+        <option>teacher</option>
+        <option>parent</option>
+        <option>kid</option>
+      </select>
+      <menu class="row gap" style="margin-top:12px;">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="roleSave" value="default" class="btn primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
 
-  renderStats(list);
+  <!-- Modal: Edit profile (displayName, phone, dob) -->
+  <dialog id="editModal" class="modal">
+    <form method="dialog" class="modal-card" id="editForm">
+      <h3 style="margin-top:0;">Edit profile</h3>
+      <p id="editUserEmail" class="muted"></p>
+      <label>Name
+        <input id="editName" class="input" />
+      </label>
+      <label>Phone
+        <input id="editPhone" class="input" placeholder="+91..." />
+      </label>
+      <label>Date of Birth
+        <input id="editDob" class="input" type="date" />
+      </label>
+      <menu class="row gap" style="margin-top:12px;">
+        <button value="cancel" class="btn ghost">Cancel</button>
+        <button id="editSave" value="default" class="btn primary">Save</button>
+      </menu>
+    </form>
+  </dialog>
 
-  const tbody = $('#usersTbody');
-  if (!tbody) return;
-  tbody.innerHTML = '';
-  if (!filtered.length){
-    tbody.innerHTML = '<tr><td colspan="7" class="muted">No users</td></tr>';
-    return;
-  }
+  <!-- Toast -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-  for (const u of filtered){
-    const tr = document.createElement('tr');
-    tr.innerHTML = `
-  <td>${escapeHtml(u.displayName || '')}</td>
-  <td>${escapeHtml(u.email || '')}</td>
-  <td>${escapeHtml(u.username || '')}</td> <!-- NEW -->
-  <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
-  <td>${escapeHtml(u.phone || '')}</td>
-  <td>${escapeHtml(u.dob || '')}</td>
-  <td>${u.disabled ? '<span class="muted">disabled</span>' : 'active'}</td>
-  <td class="actions"></td>
-`;
-
-    const actions = $('.actions', tr);
-
-    const btnRole  = button('Role');
-    btnRole.addEventListener('click', ()=> openRoleModal(u));
-    actions.append(btnRole);
-
-    const btnReset = button('Reset PW');
-    btnReset.addEventListener('click', ()=> resetPassword(u));
-    actions.append(btnReset);
-
-    const btnToggle = button(u.disabled ? 'Enable' : 'Disable');
-    btnToggle.addEventListener('click', (ev)=> toggleDisable(u, ev.currentTarget));
-    actions.append(btnToggle);
-
-    const btnEdit = button('Edit');
-    btnEdit.addEventListener('click', ()=> openEditModal(u));
-    actions.append(btnEdit);
-
-    tbody.appendChild(tr);
-  }
-}
-
-$('#refreshBtn')?.addEventListener('click', refreshUsers);
-$('#searchInput')?.addEventListener('input', ()=> renderTable(currUsers));
-$('#roleFilter')?.addEventListener('change', ()=> renderTable(currUsers));
-
-$('#prevPage')?.addEventListener('click', async ()=>{ /* optional back-paging later */ });
-$('#nextPage')?.addEventListener('click', async ()=>{
-  if (!nextToken) return;
-  pageToken = nextToken;
-  currUsers = await fetchUsers(pageToken);
-  renderTable(currUsers);
-  updatePager();
-});
-
-function updatePager(){
-  const prev = $('#prevPage');
-  const next = $('#nextPage');
-  const info = $('#pageInfo');
-  if (prev) prev.disabled = true; // no back yet
-  if (next) next.disabled = !nextToken;
-  if (info) setText(info, nextToken ? 'More available' : 'End');
-}
-
-async function refreshUsers(){
-  const tbody = $('#usersTbody');
-  if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
-  try {
-    pageToken = null;
-    currUsers = await fetchUsers(null);
-    renderTable(currUsers);
-    updatePager();
-  } catch (err) {
-    const msg = errMsg(err);
-    if (tbody) tbody.innerHTML = `<tr><td colspan="8" class="muted">❌ ${escapeHtml(msg)}</td></tr>`;
-  }
-}
-
-// ===============================
-// Actions
-// ===============================
-function openRoleModal(user){
-  setText($('#roleUserEmail'), user.email || '');
-  const sel = $('#roleSelect');
-  if (sel) sel.value = user.role || 'parent';
-  if (roleModal) roleModal._uid = user.uid; // attach target uid
-  roleModal?.showModal();
-}
-
-$('#roleSave')?.addEventListener('click', async (e)=>{
-  e.preventDefault();
-  const uid  = roleModal ? roleModal._uid : null;
-  const role = $('#roleSelect')?.value;
-  const btn  = e.currentTarget;
-  if (!uid) return;
-  try{
-    btn && (btn.disabled = true);
-    const callable = httpsCallable(functions, 'adminSetRole');
-    await callable({ uid, role });
-    toast('Role updated');
-    roleModal?.close();
-    await refreshUsers();
-  }catch(err){
-    toast(errMsg(err));
-  } finally {
-    btn && (btn.disabled = false);
-  }
-});
-
-async function resetPassword(user){
-  try{
-    if (!user?.email) throw new Error("No email on this account.");
-    await sendPasswordResetEmail(auth, user.email);
-    toast('Password reset email sent');
-  }catch(err){
-    toast(errMsg(err));
-  }
-}
-
-async function toggleDisable(user, btnEl){
-  try{
-    if (btnEl) btnEl.disabled = true;
-    const callable = httpsCallable(functions, 'adminDisableUser');
-    await callable({ uid: user.uid, disabled: !user.disabled });
-    toast(user.disabled ? 'User enabled' : 'User disabled');
-    await refreshUsers();
-  }catch(err){
-    toast(errMsg(err));
-  } finally {
-    if (btnEl) btnEl.disabled = false;
-  }
-}
-
-// ----- Edit profile (displayName, phone, dob) -----
-function openEditModal(u){
-  $('#editUserEmail') && ($('#editUserEmail').textContent = u.email || '');
-  $('#editName')  && ($('#editName').value  = u.displayName || '');
-  $('#editPhone') && ($('#editPhone').value = u.phone || '');
-  $('#editDob')   && ($('#editDob').value   = u.dob || '');
-  if (editModal) editModal._uid = u.uid;
-  editModal?.showModal();
-}
-
-$('#editSave')?.addEventListener('click', async (e)=>{
-  e.preventDefault();
-  const uid  = editModal ? editModal._uid : null;
-  const btn  = e.currentTarget;
-  if (!uid) return;
-  const displayName = ($('#editName')?.value || '').trim();
-  const phone       = ($('#editPhone')?.value || '').trim();
-  const dob         = $('#editDob')?.value || '';
-  try{
-    btn && (btn.disabled = true);
-    const callable = httpsCallable(functions, 'adminUpdateProfile');
-    await callable({ uid, displayName, phone, dob });
-    toast('Profile updated');
-    editModal?.close();
-    await refreshUsers();
-  }catch(err){
-    toast(errMsg(err));
-  } finally {
-    btn && (btn.disabled = false);
-  }
-});
+  <!-- IMPORTANT: load only admin.js (no legacy service.js) -->
+  <script type="module" src="/admin/admin.js"></script>
+</body>
+</html>
