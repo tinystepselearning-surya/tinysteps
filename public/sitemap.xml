@@ -28,6 +28,12 @@
 
   <!-- Courses -->
   <url>
+    <loc>https://tinystepslearning.com/main/courses/</loc>
+    <lastmod>2025-10-26</lastmod>
+    <priority>0.85</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+  <url>
     <loc>https://tinystepslearning.com/main/courses/phonics/</loc>
     <lastmod>2025-10-25</lastmod>
     <priority>0.85</priority>
