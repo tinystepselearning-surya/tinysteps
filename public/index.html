@@ -38,34 +38,59 @@
     </div>
   </noscript>
 
-  <!-- ===== HEADER ===== -->
-  <header class="site-header" role="banner">
+  <!-- ====== HEADER (sticky, dropdown, mobile-ready) ====== -->
+  <header class="site-header" id="siteHeader">
     <div class="nav-wrap">
-      <a class="brand" href="/" aria-label="Tiny Steps Home">
-        <img src="/assets/images/logo.png" alt="Tiny Steps Logo" width="40" height="40" loading="eager">
-        <span class="brand-name">Tiny<span class="gap"></span>Steps</span>
+      <a class="brand" href="/">
+        <img src="/assets/images/logo.png" alt="Tiny Steps" class="brand-logo" />
+        <span class="brand-name">Tiny Steps</span>
       </a>
 
-      <nav class="nav" aria-label="Primary">
-        <a href="/main/courses/">Courses</a>
-        <a href="/main/parents/">Parents</a>
-        <a href="/blog/">Blog</a>
-        <a href="/main/book-demo/" class="btn">Book Trial</a>
-      </nav>
+      <!-- Mobile menu toggle (CSS-only) -->
+      <input type="checkbox" id="navToggle" class="nav-toggle" aria-label="Toggle menu">
+      <label for="navToggle" class="hamburger" aria-hidden="true">
+        <span></span><span></span><span></span>
+      </label>
 
-      <div class="nav-actions">
-        <button id="authBtn" class="nav-cta secondary" type="button" aria-live="polite">Sign in</button>
-      </div>
+      <nav class="nav">
+        <ul class="nav-left">
+          <!-- Courses dropdown -->
+          <li class="has-dropdown">
+            <a href="/main/courses">Courses</a>
+            <ul class="dropdown">
+              <li><a href="/main/courses/phonics">Phonics</a></li>
+              <li><a href="/main/courses/grammar">Grammar</a></li>
+              <li><a href="/main/courses/public-speaking">Public Speaking</a></li>
+            </ul>
+          </li>
+          <li><a href="/main/parents">Parents</a></li>
+          <li><a href="/main/blog">Blog</a></li>
+        </ul>
+
+        <ul class="nav-right">
+          <li><a href="/roles/teacher/">Teachers</a></li>
+          <li><a href="/roles/kid/">Kids</a></li>
+          <li><a href="/roles/rm/">Relationship Manager</a></li>
+          <li><a class="btn btn-pill" href="/book-trial">Book Trial</a></li>
+          <li><a class="btn ghost" href="/auth">Sign in</a></li>
+        </ul>
+      </nav>
     </div>
   </header>
 
   <div id="scroll-container">
-    <!-- ===== HERO ===== -->
-    <section class="hero" id="home" aria-labelledby="hero-title">
-      <div class="hero-bg" aria-hidden="true" style="background-image:url('/assets/images/mainbg.jpg')"></div>
-      <div class="hero-content">
-        <h1 id="hero-title">Phonics, Grammar &amp; Public Speaking for Kids (Ages 3–10)</h1>
-        <p class="slide-left">Fun, engaging phonics, grammar, and speaking lessons that help every child shine with confidence.</p>
+    <!-- ====== HERO (fix wrapping) ====== -->
+    <section class="hero">
+      <div class="hero-inner">
+        <h1 class="hero-title">
+          Phonics, Grammar &amp; Public Speaking for Kids (Ages&nbsp;3–10)
+        </h1>
+        <p class="hero-sub">
+          Fun, engaging phonics, grammar, and speaking lessons that help every child shine with confidence.
+        </p>
+        <div class="hero-cta">
+          <a class="btn btn-pill" href="/book-trial">Book a Free Trial</a>
+        </div>
       </div>
     </section>
 
