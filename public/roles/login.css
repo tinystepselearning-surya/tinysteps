@@ -191,12 +191,12 @@ button.link {
 }
 
 body[data-role="kid"] .role-pill {
-  background: rgba(255, 180, 52, 0.18);
-  color: #c26a00;
+  background: rgba(255, 142, 63, 0.18);
+  color: #c24f00;
 }
 
 body[data-role="kid"] button.primary {
-  background: linear-gradient(120deg, #ff8a65, #ffa726);
+  background: linear-gradient(120deg, #ff9552, #ff751f);
   box-shadow: 0 12px 25px rgba(255, 138, 101, 0.35);
 }
 
