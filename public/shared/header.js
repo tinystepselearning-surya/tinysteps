@@ -27,14 +27,19 @@
   if (window.__tinystepsNavDropdownInit) return;
   window.__tinystepsNavDropdownInit = true;
 
+  const syncDropdownState = (dropdown, open) => {
+    if (!dropdown) return;
+    dropdown.classList.toggle('open', open);
+    const toggle = dropdown.querySelector('.nav-dropdown-toggle');
+    const menu = dropdown.querySelector('.nav-dropdown-menu');
+    if (toggle) toggle.setAttribute('aria-expanded', String(open));
+    if (menu) menu.setAttribute('aria-hidden', String(!open));
+  };
+
   const closeAll = (except = null) => {
     dropdowns.forEach((dropdown) => {
       if (dropdown === except) return;
-      dropdown.classList.remove('open');
-      const toggle = dropdown.querySelector('.nav-dropdown-toggle');
-      const menu = dropdown.querySelector('.nav-dropdown-menu');
-      if (toggle) toggle.setAttribute('aria-expanded', 'false');
-      if (menu) menu.setAttribute('aria-hidden', 'true');
+      syncDropdownState(dropdown, false);
     });
   };
 
@@ -43,23 +48,45 @@
     const menu = dropdown.querySelector('.nav-dropdown-menu');
     if (!toggle || !menu) return;
 
-    toggle.setAttribute('aria-expanded', 'false');
-    menu.setAttribute('aria-hidden', 'true');
+    syncDropdownState(dropdown, false);
 
-    toggle.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const isOpen = !dropdown.classList.contains('open');
-      closeAll(isOpen ? dropdown : null);
-      dropdown.classList.toggle('open', isOpen);
-      toggle.setAttribute('aria-expanded', String(isOpen));
-      menu.setAttribute('aria-hidden', String(!isOpen));
-      if (isOpen) {
+    const openDropdown = ({ focusFirst = false } = {}) => {
+      closeAll(dropdown);
+      syncDropdownState(dropdown, true);
+      if (focusFirst) {
         const first = menu.querySelector('a');
         if (first && typeof first.focus === 'function') {
           try { first.focus({ preventScroll: true }); }
           catch { first.focus(); }
         }
       }
+    };
+
+    const closeDropdown = () => {
+      syncDropdownState(dropdown, false);
+    };
+
+    toggle.addEventListener('click', (ev) => {
+      ev.preventDefault();
+      const shouldOpen = !dropdown.classList.contains('open');
+      if (shouldOpen) {
+        openDropdown({ focusFirst: true });
+      } else {
+        closeDropdown();
+      }
+    });
+
+    dropdown.addEventListener('mouseenter', () => {
+      openDropdown();
+    });
+
+    dropdown.addEventListener('mouseleave', () => {
+      closeDropdown();
+    });
+
+    dropdown.addEventListener('focusout', (ev) => {
+      if (dropdown.contains(ev.relatedTarget)) return;
+      closeDropdown();
     });
 
     dropdown.addEventListener('keydown', (ev) => {
