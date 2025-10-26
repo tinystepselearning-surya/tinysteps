@@ -88,16 +88,19 @@
   <input name="email" type="email" class="input" autocomplete="email" required />
 </label>
 
-<label>Username (optional)
+<label>Username
   <input
     name="username"
     class="input"
-    placeholder="e.g. ved.r"
-    pattern="^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$"
-    title="3–20 characters. Use lowercase letters, numbers, dot, or underscore. No leading/trailing dot and no double dots."
+    placeholder="e.g., priya_kids"
+    minlength="3"
+    maxlength="24"
+    pattern="[a-zA-Z0-9._-]{3,24}"
+    title="3–24 characters. Use letters, numbers, dot, underscore, or hyphen."
     inputmode="latin"
     autocapitalize="none"
     spellcheck="false"
+    required
   />
 </label>
 

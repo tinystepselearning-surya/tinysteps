@@ -151,7 +151,7 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     role:        (f.role?.value || 'parent'),
     phone:       (f.phone?.value || '').trim(),
     dob:         f.dob?.value || '',
-    username:    (f.username?.value || '').trim() || null   // ✅ keep comma above (after dob)
+    username:    (f.username?.value || '').trim()   // ✅ keep comma above (after dob)
   };
 
   setText($('#createStatus'), 'Creating…');
@@ -198,7 +198,8 @@ function renderTable(list){
   const filtered = list.filter(u => {
     const emailHit = (u.email || '').toLowerCase().includes(q);
     const displayHit = (u.displayName || '').toLowerCase().includes(q);
-    const usernameHit = (u.username || '').toLowerCase().includes(q);
+    const usernameSource = u.username || u.usernameLower || '';
+    const usernameHit = usernameSource.toLowerCase().includes(q);
     const firstHit = (u.firstName || '').toLowerCase().includes(q);
     const middleHit = (u.middleName || '').toLowerCase().includes(q);
     const lastHit = (u.lastName || '').toLowerCase().includes(q);
@@ -222,10 +223,12 @@ function renderTable(list){
   for (const u of filtered){
     const tr = document.createElement('tr');
     const nameText = fullName(u) || '—';
+    const usernameValue = u.username || u.usernameLower || '';
+    const usernameText = usernameValue || '—';
     tr.innerHTML = `
   <td>${escapeHtml(nameText)}</td>
   <td>${escapeHtml(u.email || '')}</td>
-  <td>${escapeHtml(u.username || '')}</td> <!-- NEW -->
+  <td>${escapeHtml(usernameText)}</td> <!-- NEW -->
   <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
   <td>${escapeHtml(u.phone || '')}</td>
   <td>${escapeHtml(u.dob || '')}</td>
