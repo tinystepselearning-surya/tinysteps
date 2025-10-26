@@ -122,7 +122,7 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
 (() => {
   const bg = document.querySelector('.hero-bg');
   const header = document.querySelector('.site-header');
-  const heroText = document.querySelector('.hero-inner');
+  const heroText = document.querySelector('.hero-content');
   const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   let rafId = 0, lastY = -1;
@@ -133,7 +133,7 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
 
     cancelAnimationFrame(rafId);
     rafId = requestAnimationFrame(() => {
-      header?.classList.toggle('scrolled', sy > 6);
+      header?.classList.toggle('scrolled', sy > 20);
       if (bg && !prefersReduced) bg.style.transform = `scale(${1 + sy / 4000}) translateY(${sy * 0.15}px)`;
       if (heroText && !prefersReduced) {
         const op = Math.max(0, 1 - sy / 260);
@@ -144,14 +144,6 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
   window.addEventListener('scroll', onScroll, { passive: true });
   onScroll();
 })();
-
-// Close mobile menu after click
-document.querySelectorAll('.nav a').forEach((a)=>{
-  a.addEventListener('click', ()=>{
-    const toggle = document.getElementById('navToggle');
-    if (toggle && toggle.checked) toggle.checked = false;
-  });
-});
 
 /* ---------- Intersection reveal ---------- */
 (() => {
@@ -176,7 +168,7 @@ document.querySelectorAll('.nav a').forEach((a)=>{
 
 /* ---------- Fallback typewriter if CSS disabled ---------- */
 (() => {
-  const h1 = document.querySelector('.hero-title');
+  const h1 = document.querySelector('.hero-content h1');
   if (!h1) return;
   const cssTypingApplied = getComputedStyle(h1).borderRightStyle !== 'none';
   if (cssTypingApplied) return;
