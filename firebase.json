@@ -1,10 +1,20 @@
 {
+  "functions": [
+    {
+      "source": "functions",
+      "codebase": "default",
+      "runtime": "nodejs20",
+      "predeploy": [
+        "npm --prefix functions ci",
+        "npm --prefix functions run build"
+      ]
+    }
+  ],
   "hosting": {
     "public": "public",
     "ignore": ["firebase.json", "**/.*", "**/node_modules/**"],
     "cleanUrls": true,
     "trailingSlash": false,
-
     "rewrites": [
       { "source": "/auth", "destination": "/auth.html" },
       { "source": "/auth.html", "destination": "/auth.html" },
@@ -29,7 +39,6 @@
       { "source": "/roles/kid", "destination": "/roles/kid/index.html" },
       { "source": "/roles/kid/**", "destination": "/roles/kid/index.html" }
     ],
-
     "headers": [
       {
         "source": "**/*.html",
@@ -98,7 +107,6 @@
         ]
       }
     ],
-
     "redirects": [
       { "source": "/index.html", "destination": "/", "type": 301 },
       { "source": "/rm", "destination": "/roles/rm/", "type": 301 },
