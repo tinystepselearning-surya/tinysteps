@@ -45,6 +45,10 @@ img { max-width:100%; display:block; }
   box-shadow:var(--shadow);
   transition:transform .25s ease, filter .25s ease, box-shadow .25s ease;
 }
+.btn.pastel-blue{
+  background:linear-gradient(135deg,#a9c8ff,#7db0ff);
+  color:#0f1c2d;
+}
 .btn:hover{ filter:brightness(1.08); transform:translateY(-2px); }
 .btn.small{ padding:.45rem .75rem; font-weight:800; font-size:.92rem; }
 
@@ -283,6 +287,14 @@ img { max-width:100%; display:block; }
   font-size:clamp(1rem,1.3vw,1.15rem);
   margin:1rem 0;
   animation:fadeUp 1s ease forwards .6s; opacity:0;
+}
+.hero-actions{
+  display:flex;
+  justify-content:center;
+  margin-top:1.5rem;
+}
+.hero-actions .btn{
+  box-shadow:0 10px 25px rgba(169,200,255,.45);
 }
 @media (max-width:640px){
   .hero h1{ font-size:clamp(1.4rem,7vw,2rem); line-height:1.15; }
