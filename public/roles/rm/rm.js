@@ -5,7 +5,7 @@
 import { initializeApp, getApps } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app.js";
 import { getAuth, onAuthStateChanged, getIdTokenResult, signOut } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-auth.js";
 import { initializeAppCheck, ReCaptchaV3Provider } from "https://www.gstatic.com/firebasejs/11.0.1/firebase-app-check.js";
-import { initProfileMenu } from "/shared/profile-menu.js";
+import { initProfileMenu } from "../../shared/profile-menu.js";
 import {
   getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, serverTimestamp,
   collection, collectionGroup, getDocs, addDoc, query, where, orderBy, limit
