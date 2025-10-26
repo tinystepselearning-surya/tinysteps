@@ -270,7 +270,7 @@ img { max-width:100%; display:block; }
   animation:fadeUp 1s ease forwards .2s; opacity:0;
 }
 .hero h1{
-  font-size:clamp(1.8rem,3.2vw,3rem);
+  font-size:clamp(1.6rem,2.6vw,2.4rem);
   font-weight:900; margin-bottom:.6rem;
   animation:fadeUp 1s ease forwards .3s; opacity:0;
   text-wrap:balance;
