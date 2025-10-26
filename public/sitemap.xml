@@ -59,4 +59,28 @@
     <priority>0.5</priority>
     <changefreq>yearly</changefreq>
   </url>
+  <!-- Blog hub (optional if you create it now) -->
+  <url>
+    <loc>https://tinystepslearning.com/blog/</loc>
+    <lastmod>2025-10-26</lastmod>
+    <priority>0.70</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
+  <!-- Blog: Post #1 -->
+  <url>
+    <loc>https://tinystepslearning.com/blog/phonics-at-home-activities/</loc>
+    <lastmod>2025-10-26</lastmod>
+    <priority>0.70</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
+  <!-- Resources page -->
+  <url>
+    <loc>https://tinystepslearning.com/main/resources/</loc>
+    <lastmod>2025-10-26</lastmod>
+    <priority>0.80</priority>
+    <changefreq>weekly</changefreq>
+  </url>
+
 </urlset>
