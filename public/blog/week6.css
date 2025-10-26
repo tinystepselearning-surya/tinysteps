@@ -1,0 +1,129 @@
+main.wrap {
+  padding-block: 3rem;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.header h1 {
+  font-size: clamp(2rem, 5vw, 2.75rem);
+  margin-bottom: 0.5rem;
+}
+
+.header p {
+  color: var(--muted-text, #555);
+  font-size: 1rem;
+}
+
+.grid {
+  display: grid;
+  gap: 1.5rem;
+}
+
+@media (min-width: 48rem) {
+  .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.card {
+  background: #fff;
+  border-radius: 1rem;
+  padding: 1.5rem;
+  box-shadow: 0 16px 32px -24px rgba(0, 0, 0, 0.4);
+  border: 1px solid rgba(3, 31, 68, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.card h2 {
+  font-size: 1.375rem;
+  margin: 0;
+}
+
+.badge {
+  align-self: flex-start;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #fff;
+}
+
+.badge.phonics {
+  background: #ff8a65;
+}
+
+.badge.grammar {
+  background: #5c6bc0;
+}
+
+.badge.speaking {
+  background: #26a69a;
+}
+
+.placeholder {
+  border: 1px dashed rgba(3, 31, 68, 0.3);
+  border-radius: 0.75rem;
+  padding: 1rem;
+  font-size: 0.95rem;
+  background: rgba(235, 241, 255, 0.6);
+}
+
+.caption {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.hashtags {
+  font-size: 0.875rem;
+  color: #335;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+.btns button {
+  border: none;
+  background: #031f44;
+  color: #fff;
+  border-radius: 999px;
+  padding: 0.5rem 1.25rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.btns button:hover,
+.btns button:focus {
+  background: #063068;
+}
+
+.copy-status {
+  display: inline-block;
+  margin-left: 0.75rem;
+  font-size: 0.8rem;
+  color: #063068;
+  font-weight: 600;
+}
+
+main .footer {
+  text-align: center;
+  margin-top: 3rem;
+  color: var(--muted-text, #555);
+  font-size: 0.875rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btns button {
+    transition: none;
+  }
+}
