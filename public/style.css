@@ -399,6 +399,217 @@ img { max-width:100%; display:block; }
 .portal-cta .btn {
   margin-top:1rem;
 }
+
+/* ===== TESTIMONIALS ===== */
+.testimonials .section-head p {
+  margin-bottom:1.5rem;
+}
+.testimonial-grid {
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(280px,1fr));
+  gap:24px;
+}
+.testimonial-card {
+  background:#fff;
+  border-radius:18px;
+  padding:1.5rem;
+  box-shadow:var(--shadow);
+  display:flex;
+  flex-direction:column;
+  gap:1rem;
+  height:100%;
+}
+.testimonial-card blockquote {
+  margin:0;
+  font-size:1.05rem;
+  font-weight:600;
+  color:var(--ink);
+  line-height:1.7;
+}
+.testimonial-card footer {
+  margin-top:auto;
+}
+.testimonial-card cite {
+  font-style:normal;
+  font-weight:800;
+  color:var(--orange-dark);
+  display:block;
+}
+.testimonial-card span {
+  display:block;
+  color:var(--muted);
+  font-size:.9rem;
+  margin-top:.2rem;
+}
+.testimonial-card .btn {
+  align-self:flex-start;
+}
+
+.testimonial-modal[hidden] { display:none; }
+.testimonial-modal {
+  position:fixed;
+  inset:0;
+  z-index:210;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+}
+.testimonial-modal__overlay {
+  position:absolute;
+  inset:0;
+  background:rgba(26,36,51,.64);
+  backdrop-filter:blur(4px);
+}
+.testimonial-modal__content {
+  position:relative;
+  background:#fff;
+  border-radius:24px;
+  padding:2rem;
+  width:min(720px,92vw);
+  max-height:90svh;
+  overflow:hidden;
+  box-shadow:0 24px 60px rgba(26,36,51,.25);
+  display:flex;
+  flex-direction:column;
+  gap:1.5rem;
+  z-index:1;
+  outline:none;
+}
+.testimonial-modal__header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:1rem;
+}
+.testimonial-modal__header h3 {
+  margin:0;
+  color:var(--orange-dark);
+}
+.testimonial-close {
+  appearance:none;
+  border:0;
+  background:transparent;
+  font-size:2rem;
+  line-height:1;
+  color:var(--muted);
+  cursor:pointer;
+  padding:.1rem .4rem;
+  border-radius:12px;
+}
+.testimonial-close:hover,
+.testimonial-close:focus {
+  color:var(--orange-dark);
+  background:rgba(255,106,61,.1);
+  outline:none;
+}
+
+.testimonial-carousel {
+  display:flex;
+  align-items:center;
+  gap:1rem;
+}
+.testimonial-track-wrapper {
+  flex:1;
+  overflow:hidden;
+}
+.testimonial-track {
+  display:flex;
+  transition:transform .5s cubic-bezier(.22,.61,.36,1);
+  will-change:transform;
+}
+.testimonial-slide {
+  flex:0 0 100%;
+  min-width:100%;
+  padding:0 .2rem;
+  display:flex;
+  flex-direction:column;
+  gap:1rem;
+}
+.testimonial-slide footer {
+  margin-top:auto;
+  color:var(--muted);
+  font-size:.95rem;
+}
+.testimonial-slide footer strong {
+  display:block;
+  color:var(--orange-dark);
+}
+.testimonial-lead {
+  font-size:1.05rem;
+  font-weight:700;
+  color:var(--ink);
+  margin:0;
+}
+
+.carousel-btn {
+  appearance:none;
+  border:0;
+  background:rgba(255,106,61,.12);
+  color:var(--orange-dark);
+  width:44px;
+  height:44px;
+  border-radius:50%;
+  font-size:1.6rem;
+  line-height:1;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  cursor:pointer;
+  transition:transform .2s ease, background .2s ease;
+}
+.carousel-btn:hover,
+.carousel-btn:focus {
+  transform:translateY(-1px);
+  background:rgba(255,106,61,.2);
+  outline:none;
+}
+.carousel-btn:disabled {
+  opacity:.4;
+  cursor:not-allowed;
+}
+
+.testimonial-pagination {
+  display:flex;
+  justify-content:center;
+  gap:.5rem;
+}
+.testimonial-dot {
+  width:12px;
+  height:12px;
+  border-radius:999px;
+  border:0;
+  background:var(--border);
+  cursor:pointer;
+  transition:background .2s ease, transform .2s ease;
+}
+.testimonial-dot.active {
+  background:var(--orange);
+  transform:scale(1.2);
+}
+.testimonial-dot:focus {
+  outline:2px solid var(--orange);
+  outline-offset:2px;
+}
+
+body.modal-open {
+  overflow:hidden;
+}
+
+@media (max-width:640px) {
+  .testimonial-carousel {
+    flex-direction:column;
+    align-items:stretch;
+  }
+  .carousel-btn {
+    align-self:flex-end;
+  }
+  .carousel-btn.prev {
+    align-self:flex-start;
+  }
+  .testimonial-modal__content {
+    padding:1.5rem;
+  }
+}
 .programme-card {
   text-align:left;
 }
