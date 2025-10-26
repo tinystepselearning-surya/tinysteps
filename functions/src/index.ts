@@ -316,7 +316,9 @@ function sanitizeAdmissionNumber(value: unknown): string | null {
   return trimmed || null;
 }
 
-async function allocateAdmissionNumber(tx: Transaction): Promise<string> {
+async function allocateAdmissionNumber(
+  tx: Transaction
+): Promise<{ admissionNumber: string; nextCounter: number }> {
   const counterRef = admissionCounterRef();
   const counterSnap = await tx.get(counterRef);
   const raw = counterSnap.get(ADMISSION_COUNTER_FIELD);
@@ -333,8 +335,7 @@ async function allocateAdmissionNumber(tx: Transaction): Promise<string> {
     const ref = admissionDocRef(admissionNumber);
     const existing = await tx.get(ref);
     if (!existing.exists) {
-      tx.set(counterRef, { [ADMISSION_COUNTER_FIELD]: candidate + 1 }, { merge: true });
-      return admissionNumber;
+      return { admissionNumber, nextCounter: candidate + 1 };
     }
     candidate += 1;
   }
@@ -393,9 +394,15 @@ async function ensureAdmissionNumber(
     return previous;
   }
 
-  const generated = await allocateAdmissionNumber(tx);
-  await claimAdmissionNumber(tx, generated, parentUid, kidId);
-  return generated;
+  const allocation = await allocateAdmissionNumber(tx);
+  await claimAdmissionNumber(tx, allocation.admissionNumber, parentUid, kidId);
+  const counterRef = admissionCounterRef();
+  tx.set(
+    counterRef,
+    { [ADMISSION_COUNTER_FIELD]: allocation.nextCounter },
+    { merge: true }
+  );
+  return allocation.admissionNumber;
 }
 
 function sanitizeStudentInput(input: StudentInput | null | undefined): SanitizedStudent | null {
