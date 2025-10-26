@@ -211,6 +211,107 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
   })();
 })();
 
+/* ---------- Parent testimonials carousel ---------- */
+(() => {
+  const modal = document.getElementById('testimonial-modal');
+  if (!modal) return;
+
+  const openButtons = document.querySelectorAll('[data-testimonial-index]');
+  const closeButtons = modal.querySelectorAll('[data-close]');
+  const track = modal.querySelector('.testimonial-track');
+  const slides = track ? Array.from(track.querySelectorAll('.testimonial-slide')) : [];
+  const dots = modal.querySelectorAll('.testimonial-dot');
+  const prevBtn = modal.querySelector('[data-carousel="prev"]');
+  const nextBtn = modal.querySelector('[data-carousel="next"]');
+  const liveRegion = modal.querySelector('.testimonial-live');
+  const content = modal.querySelector('.testimonial-modal__content');
+  let current = 0;
+  let lastFocus = null;
+
+  if (!track || !slides.length) return;
+
+  function announce(index) {
+    if (!liveRegion) return;
+    const name = slides[index]?.dataset?.name || `Story ${index + 1}`;
+    liveRegion.textContent = `${name} (${index + 1} of ${slides.length})`;
+  }
+
+  function setSlide(index, opts = {}) {
+    const total = slides.length;
+    if (!total) return;
+    current = (index + total) % total;
+    track.style.transform = `translateX(-${current * 100}%)`;
+    slides.forEach((slide, i) => slide.classList.toggle('active', i === current));
+    dots.forEach((dot, i) => {
+      const active = i === current;
+      dot.classList.toggle('active', active);
+      dot.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+    if (prevBtn) prevBtn.disabled = total <= 1;
+    if (nextBtn) nextBtn.disabled = total <= 1;
+    if (!opts.silent) announce(current);
+  }
+
+  function openModal(startIndex = 0) {
+    lastFocus = document.activeElement;
+    modal.hidden = false;
+    modal.setAttribute('aria-hidden', 'false');
+    modal.dataset.open = 'true';
+    document.body.classList.add('modal-open');
+    setSlide(startIndex, { silent: true });
+    announce(current);
+    requestAnimationFrame(() => content?.focus?.());
+  }
+
+  function closeModal() {
+    modal.hidden = true;
+    modal.setAttribute('aria-hidden', 'true');
+    delete modal.dataset.open;
+    document.body.classList.remove('modal-open');
+    if (liveRegion) liveRegion.textContent = '';
+    lastFocus?.focus?.();
+  }
+
+  openButtons.forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const index = Number.parseInt(btn.dataset.testimonialIndex || '0', 10) || 0;
+      openModal(index);
+    });
+  });
+
+  closeButtons.forEach((btn) => btn.addEventListener('click', closeModal));
+
+  modal.addEventListener('click', (ev) => {
+    if (ev.target instanceof HTMLElement && ev.target.hasAttribute('data-close')) {
+      closeModal();
+    }
+  });
+
+  prevBtn?.addEventListener('click', () => setSlide(current - 1));
+  nextBtn?.addEventListener('click', () => setSlide(current + 1));
+
+  dots.forEach((dot) => {
+    dot.addEventListener('click', () => {
+      const index = Number.parseInt(dot.dataset.slide || '0', 10) || 0;
+      setSlide(index);
+    });
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    if (!modal.dataset.open) return;
+    if (ev.key === 'Escape') {
+      ev.preventDefault();
+      closeModal();
+    } else if (ev.key === 'ArrowLeft') {
+      ev.preventDefault();
+      setSlide(current - 1);
+    } else if (ev.key === 'ArrowRight') {
+      ev.preventDefault();
+      setSlide(current + 1);
+    }
+  });
+})();
+
 /* ======================= Lead form handler ======================= */
 (() => {
   const form = document.getElementById('leadForm');
