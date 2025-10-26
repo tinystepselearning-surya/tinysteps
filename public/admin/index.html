@@ -58,8 +58,16 @@
         <h2 style="margin:0;">Create user</h2>
       </div>
       <form id="createUserForm" class="form-grid" autocomplete="off">
-        <label>Name
-  <input name="displayName" class="input" autocomplete="name" required />
+        <label>First name
+  <input name="firstName" class="input" autocomplete="given-name" required />
+</label>
+
+<label>Middle name (optional)
+  <input name="middleName" class="input" autocomplete="additional-name" />
+</label>
+
+<label>Last name
+  <input name="lastName" class="input" autocomplete="family-name" required />
 </label>
 
 <label>Email
@@ -116,7 +124,7 @@
       </div>
 
       <div class="row gap" style="margin-bottom:12px;">
-        <input id="searchInput" class="input" placeholder="Search name or email…" />
+        <input id="searchInput" class="input" placeholder="Search name, email, or username…" />
         <select id="roleFilter" class="input" style="max-width:220px;">
           <option value="">All roles</option>
           <option>admin</option>
@@ -132,7 +140,7 @@
         <table class="table" id="usersTable" aria-live="polite">
           <thead>
   <tr>
-    <th>Name</th>
+    <th>Full name</th>
     <th>Email</th>
     <th>Username</th> <!-- NEW -->
     <th>Role</th>
@@ -169,6 +177,15 @@
         <option>parent</option>
         <option>kid</option>
       </select>
+      <label style="margin-top:12px;">First name
+        <input id="roleFirstName" class="input" autocomplete="given-name" required />
+      </label>
+      <label>Middle name
+        <input id="roleMiddleName" class="input" autocomplete="additional-name" />
+      </label>
+      <label>Last name
+        <input id="roleLastName" class="input" autocomplete="family-name" required />
+      </label>
       <menu class="row gap" style="margin-top:12px;">
         <button value="cancel" class="btn ghost">Cancel</button>
         <button id="roleSave" value="default" class="btn primary">Save</button>
@@ -181,8 +198,14 @@
     <form method="dialog" class="modal-card" id="editForm">
       <h3 style="margin-top:0;">Edit profile</h3>
       <p id="editUserEmail" class="muted"></p>
-      <label>Name
-        <input id="editName" class="input" />
+      <label>First name
+        <input id="editFirstName" class="input" autocomplete="given-name" />
+      </label>
+      <label>Middle name
+        <input id="editMiddleName" class="input" autocomplete="additional-name" />
+      </label>
+      <label>Last name
+        <input id="editLastName" class="input" autocomplete="family-name" />
       </label>
       <label>Phone
         <input id="editPhone" class="input" placeholder="+91..." />
