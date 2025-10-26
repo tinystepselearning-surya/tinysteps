@@ -85,3 +85,48 @@ h1, h2 { margin: 8px 0 16px; }
 .btn { padding:.6rem 1rem; border-radius:999px; border:1px solid var(--pastel-blue,#A9C8FF); }
 .btn.ghost { background:transparent; }
 .nav a { margin-right:.75rem; }
+
+/* ===== Sticky header + premium shadow ===== */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 1000;
+  background: var(--panel, #fff);
+  border-bottom: 1px solid var(--border, #E7EAF2);
+  transition: box-shadow .25s ease, border-color .25s ease, background-color .25s ease;
+  padding-top: env(safe-area-inset-top);
+}
+
+.site-header.is-scrolled {
+  border-bottom-color: transparent;
+  box-shadow: 0 6px 20px rgba(17, 24, 39, .06);
+  background: var(--panel, #fff);
+}
+
+.header-inner { display:flex; align-items:center; justify-content:space-between; padding:.75rem 1rem; }
+.brand { display:flex; align-items:center; gap:.6rem; text-decoration:none; color:var(--text,#2A2D33); }
+.brand-logo { width:40px; height:40px; border-radius: 10px; box-shadow: var(--shadow-1,0 6px 20px rgba(17,24,39,.06)); }
+.brand-stack { display:flex; flex-direction:column; line-height:1.05; }
+.brand-name { font-weight:800; font-size:1rem; }
+.brand-tag { font-size:.8rem; color:var(--muted,#6B7380); }
+
+.nav { display:flex; align-items:center; gap:.75rem; }
+.nav .menu { position: relative; }
+.nav .menu > summary { list-style:none; cursor:pointer; user-select:none; padding:.4rem .6rem; border-radius:999px; }
+.nav .menu > summary::-webkit-details-marker { display:none; }
+.nav .menu > summary::after { content:"▾"; margin-left:.35rem; font-size:.8em; opacity:.8; }
+.nav .submenu {
+  position:absolute; top:100%; left:0; z-index:50; min-width:220px;
+  background:var(--panel,#fff); border:1px solid var(--border,#E7EAF2);
+  border-radius:var(--radius,14px); box-shadow:var(--shadow-1,0 6px 20px rgba(17,24,39,.06));
+  padding:.5rem; margin-top:.4rem; display:none;
+}
+.nav .submenu a { display:block; padding:.6rem .7rem; border-radius:10px; color:var(--text,#2A2D33); text-decoration:none; }
+.nav .submenu a:hover, .nav .submenu a:focus { background:var(--panel-2,#FBFCFF); outline:none; }
+.nav .menu[open] > .submenu { display:block; }
+@media (hover:hover) and (pointer:fine) {
+  .nav .menu:hover > .submenu,
+  .nav .menu:focus-within > .submenu { display:block; }
+  .nav .menu:hover > summary { background:var(--panel-2,#FBFCFF); }
+}
+.btn { padding:.6rem 1rem; border-radius:999px; border:1px solid var(--pastel-blue,#A9C8FF); }
