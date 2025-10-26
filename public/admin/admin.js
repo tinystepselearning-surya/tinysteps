@@ -189,6 +189,7 @@ function renderStats(list){
   setText($('#statTotal'),    list.length);
   setText($('#statTeachers'), list.filter(u => u.role === 'teacher').length);
   setText($('#statParents'),  list.filter(u => u.role === 'parent').length);
+  setText($('#statRms'),       list.filter(u => u.role === 'rm').length);
 }
 
 function renderTable(list){
