@@ -124,6 +124,45 @@
       </div>
     </section>
 
+    <section class="info-section testimonials" id="testimonials" aria-labelledby="testimonials-title">
+      <div class="section-head">
+        <h2 id="testimonials-title">What parents are saying</h2>
+        <p class="muted">Families across India trust Tiny Steps to make literacy joyful. Hear how our teachers, routines, and parent updates build lasting confidence.</p>
+      </div>
+      <div class="testimonial-grid" role="list">
+        <article class="testimonial-card slide-in" role="listitem">
+          <blockquote>
+            “Within a month of joining, Kavya started blending sounds on her own. The weekly notes helped us practise exactly what she learnt in class.”
+          </blockquote>
+          <footer>
+            <cite aria-label="Parent">Anita Rao</cite>
+            <span>Bengaluru · Kavya, Grade 1</span>
+          </footer>
+          <button type="button" class="btn small open-testimonial" data-testimonial-index="0">Read full story</button>
+        </article>
+        <article class="testimonial-card slide-in" role="listitem">
+          <blockquote>
+            “The grammar roadmap gave us clarity on milestones. Aarav’s teacher keeps us in the loop after every project, so we know exactly where he shines and where to support.”
+          </blockquote>
+          <footer>
+            <cite aria-label="Parent">Rahul &amp; Sneha Sharma</cite>
+            <span>Pune · Aarav, Grade 4</span>
+          </footer>
+          <button type="button" class="btn small open-testimonial" data-testimonial-index="1">Read full story</button>
+        </article>
+        <article class="testimonial-card slide-in" role="listitem">
+          <blockquote>
+            “Riya went from whispering her speeches to presenting confidently in two terms. The speaking rubrics and videos on the portal make progress visible.”
+          </blockquote>
+          <footer>
+            <cite aria-label="Parent">Meera Joshi</cite>
+            <span>Mumbai · Riya, Grade 5</span>
+          </footer>
+          <button type="button" class="btn small open-testimonial" data-testimonial-index="2">Read full story</button>
+        </article>
+      </div>
+    </section>
+
     <!-- ===== PARENTS FORM ===== -->
     <section class="lead-capture slide-in" id="parents" aria-labelledby="parents-title">
       <div class="section-head"><h2 id="parents-title">Book a Free Trial</h2></div>
@@ -197,6 +236,54 @@
       </a>
     </div>
     <button id="whatsapp-btn" aria-label="Open WhatsApp Chat"><span class="wa-emoji" aria-hidden="true">💬</span></button>
+  </div>
+
+  <div class="testimonial-modal" id="testimonial-modal" role="dialog" aria-modal="true" aria-labelledby="testimonial-modal-title" aria-hidden="true" hidden>
+    <div class="testimonial-modal__overlay" data-close></div>
+    <div class="testimonial-modal__content" role="document" tabindex="-1">
+      <header class="testimonial-modal__header">
+        <h3 id="testimonial-modal-title">Parent stories</h3>
+        <button type="button" class="testimonial-close" data-close aria-label="Close testimonials">&times;</button>
+      </header>
+      <div class="testimonial-carousel">
+        <button type="button" class="carousel-btn prev" data-carousel="prev" aria-label="Previous story">&#10094;</button>
+        <div class="testimonial-track-wrapper" aria-live="polite">
+          <div class="testimonial-track">
+            <article class="testimonial-slide" data-name="Anita Rao">
+              <p class="testimonial-lead">“Within a month of joining, Kavya started blending sounds on her own. The weekly notes helped us practise exactly what she learnt in class.”</p>
+              <p>When we enrolled in Phonics Foundations, Kavya recognised only a few sounds. The teacher’s diagnostic report mapped her starting point clearly. Every week we receive a short WhatsApp summary, and Kavya loves repeating the playful drills that arrive in our parent portal. We now see her picking up library books without prompting.</p>
+              <footer>
+                <strong>Anita Rao</strong>
+                <span>Bengaluru · Kavya, Grade 1</span>
+              </footer>
+            </article>
+            <article class="testimonial-slide" data-name="Rahul &amp; Sneha Sharma">
+              <p class="testimonial-lead">“The grammar roadmap gave us clarity on milestones. Aarav’s teacher keeps us in the loop after every project, so we know exactly where he shines and where to support.”</p>
+              <p>Grammar &amp; Writing Lab has a mix of creative and analytical tasks. Aarav uploads his drafts, receives voice notes, and we see the rubric scores update in real time. The personalised homework suggestions are realistic, which makes practising at home actually doable.</p>
+              <footer>
+                <strong>Rahul &amp; Sneha Sharma</strong>
+                <span>Pune · Aarav, Grade 4</span>
+              </footer>
+            </article>
+            <article class="testimonial-slide" data-name="Meera Joshi">
+              <p class="testimonial-lead">“Riya went from whispering her speeches to presenting confidently in two terms. The speaking rubrics and videos on the portal make progress visible.”</p>
+              <p>Public Speaking Studio gave Riya a safe environment to experiment. Teachers share annotated videos and coaching notes after every session. Watching her growth on the portal has been the best motivation for our family.</p>
+              <footer>
+                <strong>Meera Joshi</strong>
+                <span>Mumbai · Riya, Grade 5</span>
+              </footer>
+            </article>
+          </div>
+        </div>
+        <button type="button" class="carousel-btn next" data-carousel="next" aria-label="Next story">&#10095;</button>
+      </div>
+      <div class="testimonial-pagination" role="group" aria-label="Select story">
+        <button type="button" class="testimonial-dot" data-slide="0" aria-label="Story 1"></button>
+        <button type="button" class="testimonial-dot" data-slide="1" aria-label="Story 2"></button>
+        <button type="button" class="testimonial-dot" data-slide="2" aria-label="Story 3"></button>
+      </div>
+      <div class="testimonial-live sr-only" aria-live="polite"></div>
+    </div>
   </div>
 </body>
 </html>
