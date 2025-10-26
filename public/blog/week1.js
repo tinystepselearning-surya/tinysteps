@@ -1,74 +1,57 @@
-const buttons = document.querySelectorAll('[data-copy]');
+(function () {
+  "use strict";
 
-async function copyContent(target) {
-  const el = document.querySelector(target);
-  if (!el) return;
-  const text = el.innerText.trim();
-  try {
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      await navigator.clipboard.writeText(text);
-    } else {
-      fallbackCopy(text);
+  const COPY_DURATION = 2000;
+
+  function handleCopy(event) {
+    const trigger = event.currentTarget;
+    const targetSelector = trigger.getAttribute("data-copy");
+    if (!targetSelector) {
+      return;
     }
-    showStatus(el, 'Copied!');
-  } catch (err) {
-    console.error('Copy failed', err);
-    showStatus(el, 'Copy failed');
-  }
-}
 
-function fallbackCopy(text) {
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'absolute';
-  textarea.style.left = '-9999px';
-  document.body.appendChild(textarea);
-  textarea.select();
-  document.execCommand('copy');
-  document.body.removeChild(textarea);
-}
+    const target = document.querySelector(targetSelector);
+    if (!target) {
+      console.warn(`Copy target not found for selector: ${targetSelector}`);
+      return;
+    }
 
-function showStatus(reference, message) {
-  const status = document.createElement('span');
-  status.className = 'copy-status';
-  status.setAttribute('role', 'status');
-  status.setAttribute('aria-live', 'polite');
-  status.textContent = message;
-  reference.insertAdjacentElement('afterend', status);
-  setTimeout(() => {
-    status.remove();
-  }, 2000);
-}
+    const textToCopy = target.textContent.trim();
+    if (!textToCopy) {
+      return;
+    }
 
-buttons.forEach((button) => {
-  button.addEventListener('click', () => {
-    const target = button.getAttribute('data-copy');
-    copyContent(target);
-  });
-});
-
-// Soft fade-in for sections as readers scroll
-(() => {
-  const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-  if (reduceMotionQuery.matches) {
-    document.querySelectorAll('.reveal').forEach((el) => {
-      el.classList.add('is-visible');
-    });
-    return;
+    navigator.clipboard
+      .writeText(textToCopy)
+      .then(() => {
+        indicateCopied(trigger);
+      })
+      .catch((error) => {
+        console.error("Unable to copy text", error);
+      });
   }
 
-  const observer = new IntersectionObserver((entries) => {
-    entries.forEach((entry) => {
-      if (entry.isIntersecting) {
-        entry.target.classList.add('is-visible');
-        observer.unobserve(entry.target);
-      }
-    });
-  }, {
-    threshold: 0.2,
-    rootMargin: '0px 0px -10% 0px'
-  });
+  function indicateCopied(button) {
+    button.dataset.state = "copied";
+    const originalText = button.textContent;
+    button.textContent = "Copied!";
 
-  document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
+    window.setTimeout(() => {
+      button.textContent = originalText;
+      delete button.dataset.state;
+    }, COPY_DURATION);
+  }
+
+  function initCopyButtons() {
+    const copyButtons = document.querySelectorAll("button[data-copy]");
+    copyButtons.forEach((button) => {
+      button.addEventListener("click", handleCopy);
+    });
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", initCopyButtons);
+  } else {
+    initCopyButtons();
+  }
 })();
