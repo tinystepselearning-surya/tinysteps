@@ -35,6 +35,9 @@ type UsernameReservationDoc = {
 type UserDoc = {
   email?: string | null;
   displayName?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   phone?: string | null;
   dob?: string | null;
   role?: Role | null;
@@ -48,6 +51,9 @@ type AdminCreateUserRequest = {
   email?: string;
   password?: string;
   role?: Role;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   phone?: string | null;
   dob?: string | null;
   username?: string | null;
@@ -56,6 +62,9 @@ type AdminCreateUserRequest = {
 type AdminSetRoleRequest = {
   uid?: string;
   role?: Role | string;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
 };
 
 type AdminDisableUserRequest = {
@@ -66,6 +75,9 @@ type AdminDisableUserRequest = {
 type AdminUpdateProfileRequest = {
   uid?: string;
   displayName?: string | null;
+  firstName?: string | null;
+  middleName?: string | null;
+  lastName?: string | null;
   phone?: string | null;
   dob?: string | null;
 };
@@ -89,6 +101,9 @@ type UserDto = {
   uid: string;
   email: string | null;
   displayName: string | null;
+  firstName: string | null;
+  middleName: string | null;
+  lastName: string | null;
   role: Role | null;
   phone: string | null;
   dob: string | null;
@@ -133,6 +148,23 @@ function normalizeEmail(email: unknown): string {
   return String(email ?? "").trim().toLowerCase();
 }
 
+function normalizeName(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  return trimmed ? trimmed : null;
+}
+
+function buildDisplayName(
+  firstName: string | null,
+  middleName: string | null,
+  lastName: string | null
+): string | null {
+  const parts = [firstName, middleName, lastName].filter((part): part is string => Boolean(part));
+  return parts.length ? parts.join(" ") : null;
+}
+
 function validateUsername(username: unknown): string | null {
   if (!username) return null;
   const value = String(username).trim().toLowerCase();
@@ -168,6 +200,9 @@ async function userToDTO(user: UserRecord): Promise<UserDto> {
     uid: user.uid,
     email: user.email ?? null,
     displayName: user.displayName ?? null,
+    firstName: data.firstName ?? null,
+    middleName: data.middleName ?? null,
+    lastName: data.lastName ?? null,
     role: claims.role ?? data.role ?? null,
     phone: data.phone ?? user.phoneNumber ?? null,
     dob: data.dob ?? null,
@@ -189,6 +224,9 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       email,
       password,
       role = "parent",
+      firstName,
+      middleName,
+      lastName,
       phone = null,
       dob = null,
       username,
@@ -205,6 +243,11 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     const uname = validateUsername(username);
     const emailLc = normalizeEmail(email);
     const safeName = displayName == null ? undefined : String(displayName).trim() || undefined;
+    const firstSafe = normalizeName(firstName);
+    const middleSafe = normalizeName(middleName);
+    const lastSafe = normalizeName(lastName);
+    const combinedName = buildDisplayName(firstSafe, middleSafe, lastSafe);
+    const finalDisplayName = safeName ?? combinedName ?? undefined;
     const phoneSafe = phone == null ? null : String(phone).trim() || null;
     const dobSafe = dob == null ? null : String(dob).trim() || null;
     const unameRef: DocumentReference<UsernameReservationDoc> | null = uname
@@ -229,8 +272,8 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       email: emailLc,
       password,
     };
-    if (safeName !== undefined) {
-      createRequest.displayName = safeName;
+    if (finalDisplayName !== undefined) {
+      createRequest.displayName = finalDisplayName;
     }
     if (phoneSafe) {
       createRequest.phoneNumber = phoneSafe;
@@ -249,7 +292,10 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
         userDocRef,
         {
           email: emailLc,
-          displayName: safeName ?? null,
+          displayName: finalDisplayName ?? null,
+          firstName: firstSafe,
+          middleName: middleSafe,
+          lastName: lastSafe,
           phone: phoneSafe,
           dob: dobSafe,
           role: safeRole,
@@ -321,18 +367,40 @@ export const adminListUsers = onCall({ region: REGION, enforceAppCheck: true }, 
 export const adminSetRole = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   try {
     await ensureIsAdmin(req);
-    const { uid, role } = (req.data ?? {}) as AdminSetRoleRequest;
+    const data = (req.data ?? {}) as AdminSetRoleRequest & Record<string, unknown>;
+    const { uid, role } = data;
     if (!uid || !role) {
       throw new HttpsError("invalid-argument", "uid and role are required.");
     }
     const safeRole = ensureRole(role);
 
+    const firstProvided = Object.prototype.hasOwnProperty.call(data, "firstName");
+    const middleProvided = Object.prototype.hasOwnProperty.call(data, "middleName");
+    const lastProvided = Object.prototype.hasOwnProperty.call(data, "lastName");
+
     await auth.setCustomUserClaims(uid, { role: safeRole });
     await auth.revokeRefreshTokens(uid);
-    await db.doc(`${USERS_COLLECTION}/${uid}`).set(
-      { role: safeRole, updatedAt: serverTimestamp() },
-      { merge: true }
-    );
+
+    const userDocRef = db.doc(`${USERS_COLLECTION}/${uid}`) as DocumentReference<UserDoc>;
+    const patch: Record<string, unknown> = { role: safeRole, updatedAt: serverTimestamp() };
+
+    if (firstProvided || middleProvided || lastProvided) {
+      const snap = await userDocRef.get();
+      const existing = (snap.exists ? (snap.data() as UserDoc) : {}) as UserDoc;
+      const firstFinal = firstProvided ? normalizeName(data.firstName) : existing.firstName ?? null;
+      const middleFinal = middleProvided ? normalizeName(data.middleName) : existing.middleName ?? null;
+      const lastFinal = lastProvided ? normalizeName(data.lastName) : existing.lastName ?? null;
+      const displayName = buildDisplayName(firstFinal, middleFinal, lastFinal);
+
+      patch.firstName = firstFinal;
+      patch.middleName = middleFinal;
+      patch.lastName = lastFinal;
+      patch.displayName = displayName ?? null;
+
+      await auth.updateUser(uid, { displayName: displayName ?? null });
+    }
+
+    await userDocRef.set(patch, { merge: true });
 
     return await userToDTO(await auth.getUser(uid));
   } catch (err) {
@@ -362,26 +430,83 @@ export const adminDisableUser = onCall({ region: REGION, enforceAppCheck: true }
 export const adminUpdateProfile = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   try {
     await ensureIsAdmin(req);
-    const { uid, displayName = null, phone = null, dob = null } = (req.data ?? {}) as AdminUpdateProfileRequest;
+    const data = (req.data ?? {}) as AdminUpdateProfileRequest & Record<string, unknown>;
+    const { uid } = data;
     if (!uid) {
       throw new HttpsError("invalid-argument", "uid required.");
     }
 
-    if (displayName !== null) {
-      const safe = String(displayName).trim();
-      const updateRequest: UpdateRequest = { displayName: safe || null };
-      await auth.updateUser(uid, updateRequest);
+    const displayProvided = Object.prototype.hasOwnProperty.call(data, "displayName");
+    const firstProvided = Object.prototype.hasOwnProperty.call(data, "firstName");
+    const middleProvided = Object.prototype.hasOwnProperty.call(data, "middleName");
+    const lastProvided = Object.prototype.hasOwnProperty.call(data, "lastName");
+
+    const safeDisplay = displayProvided
+      ? data.displayName === null
+        ? null
+        : (String(data.displayName).trim() || null)
+      : undefined;
+    const safeFirst = firstProvided ? normalizeName(data.firstName) : undefined;
+    const safeMiddle = middleProvided ? normalizeName(data.middleName) : undefined;
+    const safeLast = lastProvided ? normalizeName(data.lastName) : undefined;
+
+    const userDocRef = db.doc(`${USERS_COLLECTION}/${uid}`) as DocumentReference<UserDoc>;
+    const snap = await userDocRef.get();
+    const existing = (snap.exists ? (snap.data() as UserDoc) : {}) as UserDoc;
+
+    const currentFirst = existing.firstName ?? null;
+    const currentMiddle = existing.middleName ?? null;
+    const currentLast = existing.lastName ?? null;
+    const currentDisplay = existing.displayName ?? null;
+
+    let nextFirst = currentFirst;
+    if (firstProvided) {
+      nextFirst = safeFirst ?? null;
+    }
+    let nextMiddle = currentMiddle;
+    if (middleProvided) {
+      nextMiddle = safeMiddle ?? null;
+    }
+    let nextLast = currentLast;
+    if (lastProvided) {
+      nextLast = safeLast ?? null;
+    }
+
+    let nextDisplay = currentDisplay;
+    if (displayProvided) {
+      nextDisplay = safeDisplay ?? buildDisplayName(nextFirst, nextMiddle, nextLast);
+    } else if (firstProvided || middleProvided || lastProvided) {
+      nextDisplay = buildDisplayName(nextFirst, nextMiddle, nextLast);
     }
 
     const patch: Record<string, unknown> = { updatedAt: serverTimestamp() };
+    const phone = data.phone;
+    const dob = data.dob;
     if (typeof phone === "string") {
       patch.phone = phone.trim() || null;
     }
     if (typeof dob === "string" || dob === null) {
       patch.dob = dob ? String(dob).trim() || null : null;
     }
+    if (firstProvided) {
+      patch.firstName = nextFirst;
+    }
+    if (middleProvided) {
+      patch.middleName = nextMiddle;
+    }
+    if (lastProvided) {
+      patch.lastName = nextLast;
+    }
+    if (displayProvided || firstProvided || middleProvided || lastProvided) {
+      patch.displayName = nextDisplay ?? null;
+    }
 
-    await db.doc(`${USERS_COLLECTION}/${uid}`).set(patch, { merge: true });
+    if (displayProvided || firstProvided || middleProvided || lastProvided) {
+      const updateRequest: UpdateRequest = { displayName: nextDisplay ?? null };
+      await auth.updateUser(uid, updateRequest);
+    }
+
+    await userDocRef.set(patch, { merge: true });
     return await userToDTO(await auth.getUser(uid));
   } catch (err) {
     if (err instanceof HttpsError) throw err;

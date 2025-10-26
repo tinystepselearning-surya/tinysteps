@@ -75,6 +75,18 @@ function errMsg(err){
   return err?.message || err?.code || err?.details || "Failed";
 }
 
+function normalizeField(value){
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function fullName(user){
+  if (!user) return '';
+  const parts = [user.firstName, user.middleName, user.lastName]
+    .map(normalizeField)
+    .filter(Boolean);
+  return parts.join(' ') || normalizeField(user.displayName) || '';
+}
+
 // Optional: light mode
 const root = document.documentElement;
 const darkToggle = $('#darkToggle');
@@ -124,8 +136,16 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
   const f = e.currentTarget;
   const submitBtn = f.querySelector('button[type="submit"]');
 
+  const firstName  = normalizeField(f.firstName?.value || '');
+  const middleName = normalizeField(f.middleName?.value || '');
+  const lastName   = normalizeField(f.lastName?.value || '');
+  const displayName = [firstName, middleName, lastName].filter(Boolean).join(' ');
+
   const payload = {
-    displayName: (f.displayName?.value || '').trim(),
+    displayName: displayName || null,
+    firstName:   firstName  || null,
+    middleName:  middleName || null,
+    lastName:    lastName   || null,
     email:       (f.email?.value || '').trim(),
     password:    (f.password?.value || '').trim(),
     role:        (f.role?.value || 'parent'),
@@ -140,7 +160,9 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
   try {
     const callable = httpsCallable(functions, 'adminCreateUser');
     const { data } = await callable(payload);
-    setText($('#createStatus'), `✅ Created ${data.email} (${data.role})`);
+    const niceName = fullName(data);
+    const summary = niceName ? `${niceName} — ${data.email}` : data.email;
+    setText($('#createStatus'), `✅ Created ${summary} (${data.role})`);
     f.reset();
     await refreshUsers();
   } catch (err) {
@@ -173,9 +195,14 @@ function renderTable(list){
   const q  = ($('#searchInput')?.value || '').trim().toLowerCase();
   const rf = $('#roleFilter')?.value || '';
   const filtered = list.filter(u => {
-   const hit = (u.email || '').toLowerCase().includes(q) ||
-            (u.displayName || '').toLowerCase().includes(q) ||
-            (u.username || '').toLowerCase().includes(q);
+    const emailHit = (u.email || '').toLowerCase().includes(q);
+    const displayHit = (u.displayName || '').toLowerCase().includes(q);
+    const usernameHit = (u.username || '').toLowerCase().includes(q);
+    const firstHit = (u.firstName || '').toLowerCase().includes(q);
+    const middleHit = (u.middleName || '').toLowerCase().includes(q);
+    const lastHit = (u.lastName || '').toLowerCase().includes(q);
+    const combinedHit = fullName(u).toLowerCase().includes(q);
+    const hit = emailHit || displayHit || usernameHit || firstHit || middleHit || lastHit || combinedHit;
 
     const roleOk = !rf || u.role === rf;
     return hit && roleOk;
@@ -187,14 +214,15 @@ function renderTable(list){
   if (!tbody) return;
   tbody.innerHTML = '';
   if (!filtered.length){
-    tbody.innerHTML = '<tr><td colspan="7" class="muted">No users</td></tr>';
+    tbody.innerHTML = '<tr><td colspan="8" class="muted">No users</td></tr>';
     return;
   }
 
   for (const u of filtered){
     const tr = document.createElement('tr');
+    const nameText = fullName(u) || '—';
     tr.innerHTML = `
-  <td>${escapeHtml(u.displayName || '')}</td>
+  <td>${escapeHtml(nameText)}</td>
   <td>${escapeHtml(u.email || '')}</td>
   <td>${escapeHtml(u.username || '')}</td> <!-- NEW -->
   <td><span class="pill ${u.role ? u.role : ''}">${escapeHtml(u.role || '-')}</span></td>
@@ -269,7 +297,16 @@ function openRoleModal(user){
   setText($('#roleUserEmail'), user.email || '');
   const sel = $('#roleSelect');
   if (sel) sel.value = user.role || 'parent';
-  if (roleModal) roleModal._uid = user.uid; // attach target uid
+  const firstEl = $('#roleFirstName');
+  const middleEl = $('#roleMiddleName');
+  const lastEl = $('#roleLastName');
+  if (firstEl) firstEl.value = normalizeField(user.firstName) || '';
+  if (middleEl) middleEl.value = normalizeField(user.middleName) || '';
+  if (lastEl) lastEl.value = normalizeField(user.lastName) || '';
+  if (roleModal) {
+    roleModal._uid = user.uid; // attach target uid
+    roleModal._user = user;
+  }
   roleModal?.showModal();
 }
 
@@ -279,10 +316,23 @@ $('#roleSave')?.addEventListener('click', async (e)=>{
   const role = $('#roleSelect')?.value;
   const btn  = e.currentTarget;
   if (!uid) return;
+  const firstName = normalizeField($('#roleFirstName')?.value || '');
+  const middleName = normalizeField($('#roleMiddleName')?.value || '');
+  const lastName = normalizeField($('#roleLastName')?.value || '');
+  if (!firstName || !lastName) {
+    toast('First and last name are required.');
+    return;
+  }
   try{
     btn && (btn.disabled = true);
     const callable = httpsCallable(functions, 'adminSetRole');
-    await callable({ uid, role });
+    await callable({
+      uid,
+      role,
+      firstName,
+      middleName: middleName || null,
+      lastName
+    });
     toast('Role updated');
     roleModal?.close();
     await refreshUsers();
@@ -320,10 +370,15 @@ async function toggleDisable(user, btnEl){
 // ----- Edit profile (displayName, phone, dob) -----
 function openEditModal(u){
   $('#editUserEmail') && ($('#editUserEmail').textContent = u.email || '');
-  $('#editName')  && ($('#editName').value  = u.displayName || '');
+  $('#editFirstName')  && ($('#editFirstName').value  = normalizeField(u.firstName) || '');
+  $('#editMiddleName') && ($('#editMiddleName').value = normalizeField(u.middleName) || '');
+  $('#editLastName')   && ($('#editLastName').value   = normalizeField(u.lastName) || '');
   $('#editPhone') && ($('#editPhone').value = u.phone || '');
   $('#editDob')   && ($('#editDob').value   = u.dob || '');
-  if (editModal) editModal._uid = u.uid;
+  if (editModal) {
+    editModal._uid = u.uid;
+    editModal._user = u;
+  }
   editModal?.showModal();
 }
 
@@ -332,13 +387,28 @@ $('#editSave')?.addEventListener('click', async (e)=>{
   const uid  = editModal ? editModal._uid : null;
   const btn  = e.currentTarget;
   if (!uid) return;
-  const displayName = ($('#editName')?.value || '').trim();
+  const firstName  = normalizeField($('#editFirstName')?.value || '');
+  const middleName = normalizeField($('#editMiddleName')?.value || '');
+  const lastName   = normalizeField($('#editLastName')?.value || '');
+  if (!firstName || !lastName) {
+    toast('First and last name are required.');
+    return;
+  }
+  const displayName = [firstName, middleName, lastName].filter(Boolean).join(' ');
   const phone       = ($('#editPhone')?.value || '').trim();
   const dob         = $('#editDob')?.value || '';
   try{
     btn && (btn.disabled = true);
     const callable = httpsCallable(functions, 'adminUpdateProfile');
-    await callable({ uid, displayName, phone, dob });
+    await callable({
+      uid,
+      displayName: displayName || null,
+      firstName: firstName || null,
+      middleName: middleName || null,
+      lastName: lastName || null,
+      phone,
+      dob
+    });
     toast('Profile updated');
     editModal?.close();
     await refreshUsers();
