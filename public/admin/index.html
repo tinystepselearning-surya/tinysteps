@@ -126,6 +126,15 @@
   <input name="dob" class="input" type="date" autocomplete="bday" />
 </label>
 
+        <div id="studentSection" class="student-card" hidden>
+          <div class="row gap" style="justify-content:space-between;align-items:center;">
+            <h3 style="margin:0;">Students</h3>
+            <button id="addStudentBtn" type="button" class="btn ghost">Add student</button>
+          </div>
+          <p class="muted" style="margin-top:6px;">Add student profiles that belong to this parent, including enrolled and active courses.</p>
+          <div id="studentList" class="student-list"></div>
+        </div>
+
 
         <div style="grid-column:1 / -1" class="row gap">
           <button class="btn primary" type="submit">Create user</button>
@@ -182,6 +191,29 @@
     </section>
   </main>
 
+  <template id="studentCreateTemplate">
+    <fieldset class="student-entry">
+      <legend><span class="student-index"></span></legend>
+      <label>Student name
+        <input class="input" data-field="name" placeholder="Full name" />
+      </label>
+      <label>Date of Birth
+        <input class="input" type="date" data-field="dob" />
+      </label>
+      <div class="course-group">
+        <div class="course-title">Enrolled courses</div>
+        <div class="course-grid" data-course-list="enrolled"></div>
+      </div>
+      <div class="course-group">
+        <div class="course-title">Active courses</div>
+        <div class="course-grid" data-course-list="active"></div>
+      </div>
+      <div class="row gap" style="justify-content:flex-end;">
+        <button type="button" class="btn ghost" data-action="remove">Remove</button>
+      </div>
+    </fieldset>
+  </template>
+
   <!-- Modal: Set role -->
   <dialog id="roleModal" class="modal">
     <form method="dialog" class="modal-card" id="roleForm">
@@ -236,6 +268,49 @@
       </menu>
     </form>
   </dialog>
+
+  <dialog id="studentsModal" class="modal">
+    <div class="modal-card student-modal-card">
+      <header class="row gap" style="justify-content:space-between;align-items:center;">
+        <div>
+          <h3 style="margin:0;">Manage students</h3>
+          <p id="studentsParentLabel" class="muted" style="margin:4px 0 0 0;"></p>
+        </div>
+        <button type="button" class="btn ghost" data-close-students>Close</button>
+      </header>
+      <div id="studentsModalBody" class="student-modal-body"></div>
+      <div class="row gap" style="justify-content:space-between;margin-top:12px;">
+        <button id="studentsAddBtn" type="button" class="btn ghost">Add student</button>
+        <span id="studentsStatus" class="muted" aria-live="polite"></span>
+      </div>
+    </div>
+  </dialog>
+
+  <template id="studentModalTemplate">
+    <fieldset class="student-entry" data-modal-entry>
+      <legend>
+        <span class="student-index"></span>
+        <span class="admission-number" data-field="admission"></span>
+      </legend>
+      <label>Student name
+        <input class="input" data-field="name" placeholder="Full name" />
+      </label>
+      <label>Date of Birth
+        <input class="input" type="date" data-field="dob" />
+      </label>
+      <div class="course-group">
+        <div class="course-title">Enrolled courses</div>
+        <div class="course-grid" data-course-list="enrolled"></div>
+      </div>
+      <div class="course-group">
+        <div class="course-title">Active courses</div>
+        <div class="course-grid" data-course-list="active"></div>
+      </div>
+      <div class="row gap" style="justify-content:flex-end;">
+        <button type="button" class="btn ghost" data-action="save">Save</button>
+      </div>
+    </fieldset>
+  </template>
 
   <!-- Toast -->
   <div id="toast" class="toast" role="status" aria-live="polite"></div>

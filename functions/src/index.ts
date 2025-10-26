@@ -10,6 +10,7 @@ import {
   getFirestore,
   type DocumentReference,
   type FieldValue as FirestoreFieldValue,
+  type Transaction,
 } from "firebase-admin/firestore";
 import {
   HttpsError,
@@ -18,6 +19,14 @@ import {
 } from "firebase-functions/v2/https";
 
 type Role = "admin" | "parent" | "teacher" | "rm" | "kid";
+type Course =
+  | "Early Phonics"
+  | "Advanced Phonics"
+  | "Phonics Foundations"
+  | "Grammar Level 1"
+  | "Grammar Level 2"
+  | "Public Speaking Level 1"
+  | "Public Speaking Level 2";
 
 type CallableRequestWithAuth<T> = CallableRequest<T> & {
   auth: NonNullable<CallableRequest<T>["auth"]>;
@@ -45,6 +54,16 @@ type UserDoc = {
   updatedAt?: FirestoreFieldValue;
 };
 
+type KidDoc = {
+  displayName: string;
+  dob?: string | null;
+  enrolledCourses?: Course[];
+  activeCourses?: Course[];
+  admissionNumber: string;
+  createdAt?: FirestoreFieldValue;
+  updatedAt?: FirestoreFieldValue;
+};
+
 type AdminCreateUserRequest = {
   displayName?: string | null;
   email?: string;
@@ -56,6 +75,7 @@ type AdminCreateUserRequest = {
   phone?: string | null;
   dob?: string | null;
   username?: string | null;
+  students?: StudentInput[] | null;
 };
 
 type AdminSetRoleRequest = {
@@ -86,10 +106,27 @@ type ParentAddKidRequest = {
   kidId?: string;
   displayName?: string;
   dob?: string | null;
+  enrolledCourses?: Course[] | null;
+  activeCourses?: Course[] | null;
+  admissionNumber?: string | null;
 };
 
 type ParentListKidsRequest = {
   parentUid?: string;
+};
+
+type StudentInput = {
+  displayName?: string;
+  dob?: string | null;
+  enrolledCourses?: Course[] | null;
+  activeCourses?: Course[] | null;
+};
+
+type SanitizedStudent = {
+  displayName: string;
+  dob: string | null;
+  enrolledCourses: Course[];
+  activeCourses: Course[];
 };
 
 type ResolveUsernameRequest = {
@@ -128,6 +165,22 @@ const auth = getAuth();
 const REGION = "asia-south1";
 const USERS_COLLECTION = "users";
 const USERNAMES_COLLECTION = "usernames";
+const ADMISSIONS_COLLECTION = "admissions";
+const META_COLLECTION = "meta";
+const ADMISSION_COUNTER_DOC = `${META_COLLECTION}/admissionCounter`;
+const ADMISSION_COUNTER_FIELD = "next";
+const ADMISSION_PREFIX = "TS";
+const ADMISSION_PAD = 5;
+const COURSE_VALUES: readonly Course[] = [
+  "Early Phonics",
+  "Advanced Phonics",
+  "Phonics Foundations",
+  "Grammar Level 1",
+  "Grammar Level 2",
+  "Public Speaking Level 1",
+  "Public Speaking Level 2",
+];
+const COURSE_SET: ReadonlySet<Course> = new Set(COURSE_VALUES);
 
 const ALLOWED_ROLES: ReadonlySet<Role> = new Set(["admin", "parent", "teacher", "rm", "kid"]);
 
@@ -175,6 +228,34 @@ function buildDisplayName(
   return parts.length ? parts.join(" ") : null;
 }
 
+function normalizeDob(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const trimmed = String(value).trim();
+  return trimmed || null;
+}
+
+function normalizeCourseList(values: unknown): Course[] {
+  if (!Array.isArray(values)) {
+    return [];
+  }
+  const set = new Set<Course>();
+  for (const entry of values) {
+    if (typeof entry !== "string") continue;
+    const trimmed = entry.trim() as Course;
+    if (!trimmed) continue;
+    if (!COURSE_SET.has(trimmed)) continue;
+    set.add(trimmed);
+  }
+  return Array.from(set);
+}
+
+function formatAdmissionNumber(num: number): string {
+  const padded = num.toString().padStart(ADMISSION_PAD, "0");
+  return `${ADMISSION_PREFIX}${padded}`;
+}
+
 function validateUsername(
   username: unknown
 ): { username: string; usernameLower: string } | null {
@@ -219,6 +300,187 @@ function serverTimestamp(): FirestoreFieldValue {
   return FieldValue.serverTimestamp();
 }
 
+function admissionCounterRef() {
+  return db.doc(ADMISSION_COUNTER_DOC);
+}
+
+function admissionDocRef(admissionNumber: string) {
+  return db.doc(`${ADMISSIONS_COLLECTION}/${admissionNumber}`);
+}
+
+function sanitizeAdmissionNumber(value: unknown): string | null {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  const trimmed = String(value).trim().toUpperCase();
+  return trimmed || null;
+}
+
+async function allocateAdmissionNumber(tx: Transaction): Promise<string> {
+  const counterRef = admissionCounterRef();
+  const counterSnap = await tx.get(counterRef);
+  const raw = counterSnap.get(ADMISSION_COUNTER_FIELD);
+  const start = 1001;
+  let next =
+    typeof raw === "number" && Number.isFinite(raw) ? Math.trunc(raw) : start;
+  if (next < start) {
+    next = start;
+  }
+
+  let candidate = next;
+  while (true) {
+    const admissionNumber = formatAdmissionNumber(candidate);
+    const ref = admissionDocRef(admissionNumber);
+    const existing = await tx.get(ref);
+    if (!existing.exists) {
+      tx.set(counterRef, { [ADMISSION_COUNTER_FIELD]: candidate + 1 }, { merge: true });
+      return admissionNumber;
+    }
+    candidate += 1;
+  }
+}
+
+async function claimAdmissionNumber(
+  tx: Transaction,
+  admissionNumber: string,
+  parentUid: string,
+  kidId: string
+): Promise<void> {
+  const ref = admissionDocRef(admissionNumber);
+  const snap = await tx.get(ref);
+  if (snap.exists) {
+    const data = snap.data() as { parentUid?: string; kidId?: string } | undefined;
+    if (data?.parentUid !== parentUid || data?.kidId !== kidId) {
+      throw new HttpsError("already-exists", "Admission number already assigned.");
+    }
+  }
+
+  const existing = (snap.data() ?? {}) as { createdAt?: FirestoreFieldValue };
+  tx.set(
+    ref,
+    {
+      parentUid,
+      kidId,
+      createdAt: existing.createdAt ?? serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true }
+  );
+}
+
+function releaseAdmissionNumber(tx: Transaction, admissionNumber: string): void {
+  const ref = admissionDocRef(admissionNumber);
+  tx.delete(ref);
+}
+
+async function ensureAdmissionNumber(
+  tx: Transaction,
+  requested: string | null,
+  parentUid: string,
+  kidId: string,
+  previous: string | null
+): Promise<string> {
+  if (requested) {
+    await claimAdmissionNumber(tx, requested, parentUid, kidId);
+    if (previous && previous !== requested) {
+      releaseAdmissionNumber(tx, previous);
+    }
+    return requested;
+  }
+
+  if (previous) {
+    await claimAdmissionNumber(tx, previous, parentUid, kidId);
+    return previous;
+  }
+
+  const generated = await allocateAdmissionNumber(tx);
+  await claimAdmissionNumber(tx, generated, parentUid, kidId);
+  return generated;
+}
+
+function sanitizeStudentInput(input: StudentInput | null | undefined): SanitizedStudent | null {
+  if (!input || typeof input !== "object") {
+    return null;
+  }
+  const displayName = normalizeName((input as StudentInput).displayName);
+  if (!displayName) {
+    return null;
+  }
+  const dob = normalizeDob(input.dob);
+  const enrolledCourses = normalizeCourseList(input.enrolledCourses ?? []);
+  const activeCourses = normalizeCourseList(input.activeCourses ?? []);
+  for (const course of activeCourses) {
+    if (!enrolledCourses.includes(course)) {
+      throw new HttpsError("invalid-argument", "Active courses must be a subset of enrolled courses.");
+    }
+  }
+  return {
+    displayName,
+    dob,
+    enrolledCourses,
+    activeCourses,
+  };
+}
+
+async function upsertKidDoc({
+  parentUid,
+  kidId,
+  student,
+  requestedAdmissionNumber,
+}: {
+  parentUid: string;
+  kidId?: string;
+  student: SanitizedStudent;
+  requestedAdmissionNumber?: string | null;
+}): Promise<{
+  kidId: string;
+  displayName: string;
+  dob: string | null;
+  enrolledCourses: Course[];
+  activeCourses: Course[];
+  admissionNumber: string;
+}> {
+  const id = kidId || db.collection("_").doc().id;
+  const kidRef = db.doc(`families/${parentUid}/kids/${id}`);
+  const requested = sanitizeAdmissionNumber(requestedAdmissionNumber);
+
+  return await db.runTransaction(async (tx) => {
+    const snap = await tx.get(kidRef);
+    const existing = (snap.exists ? (snap.data() as KidDoc) : undefined) ?? undefined;
+    const previousAdmission = existing?.admissionNumber ?? null;
+    const admissionNumber = await ensureAdmissionNumber(
+      tx,
+      requested,
+      parentUid,
+      id,
+      previousAdmission
+    );
+
+    const payload: KidDoc = {
+      displayName: student.displayName,
+      dob: student.dob,
+      enrolledCourses: student.enrolledCourses,
+      activeCourses: student.activeCourses,
+      admissionNumber,
+      updatedAt: serverTimestamp(),
+    };
+    if (!snap.exists) {
+      payload.createdAt = serverTimestamp();
+    }
+
+    tx.set(kidRef, payload, { merge: true });
+
+    return {
+      kidId: id,
+      displayName: payload.displayName,
+      dob: payload.dob ?? null,
+      enrolledCourses: payload.enrolledCourses ?? [],
+      activeCourses: payload.activeCourses ?? [],
+      admissionNumber,
+    };
+  });
+}
+
 export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   try {
     await ensureIsAdmin(req);
@@ -234,6 +496,7 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       phone = null,
       dob = null,
       username,
+      students,
     } = (req.data ?? {}) as AdminCreateUserRequest;
 
     if (!email || !password || !username || !role) {
@@ -247,6 +510,13 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     }
 
     const safeRole = ensureRole(role);
+    const rawStudents = Array.isArray(students) ? students : [];
+    let sanitizedStudents: SanitizedStudent[] = [];
+    if (safeRole === "parent" && rawStudents.length) {
+      sanitizedStudents = rawStudents
+        .map((entry) => sanitizeStudentInput(entry) as SanitizedStudent | null)
+        .filter((entry): entry is SanitizedStudent => Boolean(entry));
+    }
     const unameInfo = validateUsername(username);
     if (!unameInfo) {
       throw new HttpsError(
@@ -331,6 +601,12 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
         { merge: true }
       );
       usernameWritten = true;
+
+      if (safeRole === "parent" && sanitizedStudents.length) {
+        for (const student of sanitizedStudents) {
+          await upsertKidDoc({ parentUid: record.uid, student });
+        }
+      }
 
       return await userToDTO(await auth.getUser(record.uid));
     } catch (err) {
@@ -579,26 +855,52 @@ export const parentAddKid = onCall({ region: REGION, enforceAppCheck: true }, as
   try {
     requireAuth(req);
     const caller = req.auth.uid;
-    const { parentUid, kidId, displayName, dob } = (req.data ?? {}) as ParentAddKidRequest;
-    if (!parentUid || !displayName) {
-      throw new HttpsError("invalid-argument", "parentUid and displayName required.");
+    const { parentUid, kidId, displayName, dob, enrolledCourses, activeCourses, admissionNumber } =
+      (req.data ?? {}) as ParentAddKidRequest;
+    if (!parentUid) {
+      throw new HttpsError("invalid-argument", "parentUid required.");
     }
 
     if (caller !== parentUid) {
       await ensureIsAdmin(req);
     }
 
-    const id = kidId || db.collection("_").doc().id;
-    const kidRef = db.doc(`families/${parentUid}/kids/${id}`);
-    await kidRef.set(
-      {
-        displayName: String(displayName).trim(),
-        dob: dob ?? null,
-        updatedAt: serverTimestamp(),
-      },
-      { merge: true }
-    );
-    return { kidId: id };
+    const studentInput: StudentInput = {};
+    if (typeof displayName === "string") {
+      studentInput.displayName = displayName;
+    }
+    if (typeof dob === "string") {
+      studentInput.dob = dob;
+    }
+    if (Array.isArray(enrolledCourses)) {
+      studentInput.enrolledCourses = enrolledCourses as Course[];
+    }
+    if (Array.isArray(activeCourses)) {
+      studentInput.activeCourses = activeCourses as Course[];
+    }
+
+    const student = sanitizeStudentInput(studentInput);
+
+    if (!student) {
+      throw new HttpsError("invalid-argument", "Student name is required.");
+    }
+
+    const result = await upsertKidDoc({
+      parentUid,
+      ...(kidId ? { kidId } : {}),
+      student,
+      requestedAdmissionNumber: admissionNumber ?? null,
+    });
+
+    return {
+      id: result.kidId,
+      kidId: result.kidId,
+      displayName: result.displayName,
+      dob: result.dob,
+      enrolledCourses: result.enrolledCourses,
+      activeCourses: result.activeCourses,
+      admissionNumber: result.admissionNumber,
+    };
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     console.error("parentAddKid failed:", err);
@@ -620,7 +922,24 @@ export const parentListKids = onCall({ region: REGION, enforceAppCheck: true }, 
     }
 
     const qs = await db.collection(`families/${parentUid}/kids`).orderBy("displayName").get();
-    return qs.docs.map((d) => ({ id: d.id, ...(d.data() ?? {}) }));
+    return qs.docs.map((d) => {
+      const data = (d.data() ?? {}) as KidDoc | Record<string, unknown>;
+      const enrolledCourses = normalizeCourseList((data as KidDoc).enrolledCourses ?? []);
+      const activeCourses = normalizeCourseList((data as KidDoc).activeCourses ?? []);
+      const activeFiltered = activeCourses.filter((course) => enrolledCourses.includes(course));
+      return {
+        id: d.id,
+        kidId: d.id,
+        displayName: typeof data.displayName === "string" ? data.displayName : "",
+        dob: normalizeDob((data as KidDoc).dob ?? null),
+        enrolledCourses,
+        activeCourses: activeFiltered,
+        admissionNumber:
+          typeof (data as KidDoc).admissionNumber === "string"
+            ? (data as KidDoc).admissionNumber
+            : null,
+      };
+    });
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     console.error("parentListKids failed:", err);
