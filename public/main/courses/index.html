@@ -29,14 +29,22 @@
   <link rel="stylesheet" href="/shared/ui.css"/>
 </head>
 <body>
-  <header class="topbar">
-    <a href="/" class="brand">Tiny Steps</a>
-    <nav class="nav">
-      <a href="/main/courses/" aria-current="page">Courses</a>
-      <a href="/main/parents/">Parents</a>
-      <a href="/blog/">Blog</a>
-      <a href="/main/book-demo/" class="btn">Book Trial</a>
-    </nav>
+  <header class="site-header" role="banner">
+    <div class="wrap header-inner">
+      <a class="brand" href="/" aria-label="Tiny Steps Learning — Home">
+        <img class="brand-logo" src="/assets/images/logo.png" alt="Tiny Steps Learning logo" width="40" height="40"/>
+        <div class="brand-stack">
+          <span class="brand-name">Tiny Steps Learning</span>
+          <span class="brand-tag">Confident Readers &amp; Speakers</span>
+        </div>
+      </a>
+      <nav class="nav" aria-label="Primary">
+        <a href="/main/courses/" aria-current="page">Courses</a>
+        <a href="/main/parents/">Parents</a>
+        <a href="/blog/">Blog</a>
+        <a class="btn" href="/main/book-demo/">Book Trial</a>
+      </nav>
+    </div>
   </header>
 
   <main class="wrap">
@@ -85,5 +93,7 @@
     </nav>
     <p>© Tiny Steps Learning</p>
   </footer>
+
+  <script src="/shared/header.js" defer></script>
 </body>
 </html>
