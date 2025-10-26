@@ -222,28 +222,6 @@ document.addEventListener('DOMContentLoaded', ensureHeroBG);
   revealEls.forEach((el) => io.observe(el));
 })();
 
-// ==== Read more / less for About Us ====
-(function () {
-  const btn = document.querySelector('.btn-readmore');
-  const body = document.getElementById(btn?.dataset.target || 'about-body');
-  if (!btn || !body) return;
-
-  const setState = (expand) => {
-    body.setAttribute('data-collapsed', expand ? 'false' : 'true');
-    btn.setAttribute('aria-expanded', String(expand));
-    btn.textContent = expand ? 'Read less' : 'Read more';
-  };
-
-  setState(body.getAttribute('data-collapsed') === 'false');
-
-  btn.addEventListener('click', () => {
-    const isCollapsed = body.getAttribute('data-collapsed') !== 'false';
-    setState(isCollapsed);
-  });
-
-  // Progressive enhancement: defaults to collapsed preview; JS toggles full text.
-})();
-
 /* ---------- Fallback typewriter if CSS disabled ---------- */
 (() => {
   const h1 = document.querySelector('.hero-content h1');
