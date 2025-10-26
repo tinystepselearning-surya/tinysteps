@@ -1,0 +1,138 @@
+:root {
+  color-scheme: light;
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+  line-height: 1.5;
+  background-color: #f7f7fc;
+  color: #1f2430;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: radial-gradient(circle at top right, #fef5ff 0, #f7f9ff 45%, #f7f7fc 100%);
+}
+
+main.wrap {
+  max-width: 960px;
+  margin: 0 auto;
+  padding: 3rem 1.5rem 4rem;
+}
+
+.header {
+  text-align: center;
+  margin-bottom: 2.5rem;
+}
+
+.header h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  margin: 0 0 0.75rem;
+  color: #2a2f66;
+}
+
+.header p {
+  margin: 0;
+  font-weight: 500;
+  color: #565b87;
+}
+
+.grid {
+  display: grid;
+  gap: 1.75rem;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+}
+
+.card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 2rem 1.5rem;
+  box-shadow: 0 18px 45px rgba(45, 52, 90, 0.08);
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  position: relative;
+}
+
+.badge {
+  align-self: flex-start;
+  text-transform: uppercase;
+  font-size: 0.75rem;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+  border-radius: 999px;
+  padding: 0.35rem 0.75rem;
+  color: #fff;
+}
+
+.badge.phonics { background: linear-gradient(120deg, #6b5bff, #b27dff); }
+.badge.grammar { background: linear-gradient(120deg, #ff7b6b, #ffae6b); }
+.badge.speaking { background: linear-gradient(120deg, #2bb0a6, #52c7a1); }
+
+.card h2 {
+  font-size: 1.5rem;
+  margin: 0;
+  color: #1f2430;
+}
+
+.placeholder {
+  background: #f2f4ff;
+  border: 1px dashed #b7bce6;
+  border-radius: 14px;
+  padding: 1rem;
+  font-size: 0.95rem;
+  color: #3f4788;
+}
+
+.caption {
+  font-size: 1rem;
+  color: #2e3456;
+}
+
+.hashtags {
+  font-size: 0.9rem;
+  color: #6a6f90;
+}
+
+.btns {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-top: auto;
+}
+
+.btns button {
+  border: none;
+  background: #2a2f66;
+  color: #fff;
+  font-weight: 600;
+  padding: 0.55rem 1.2rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+}
+
+.btns button:hover,
+.btns button:focus-visible {
+  transform: translateY(-2px);
+  box-shadow: 0 12px 24px rgba(42, 47, 102, 0.15);
+}
+
+.btns button.copied {
+  background: #4cc6a0;
+  box-shadow: 0 12px 24px rgba(76, 198, 160, 0.25);
+}
+
+.footer {
+  margin-top: 3rem;
+  text-align: center;
+  font-size: 0.85rem;
+  color: #7c80a3;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btns button {
+    transition: none;
+  }
+}
