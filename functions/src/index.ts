@@ -96,6 +96,16 @@ type ResolveUsernameRequest = {
   identifier?: string;
 };
 
+type AdminListUsersRequest = {
+  pageSize?: unknown;
+  pageToken?: unknown;
+};
+
+type AdminListUsersResponse = {
+  users: UserDto[];
+  nextPageToken?: string;
+};
+
 type UserDto = {
   uid: string;
   email: string | null;
@@ -344,10 +354,38 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
 export const adminListUsers = onCall({ region: REGION, enforceAppCheck: true }, async (req) => {
   try {
     await ensureIsAdmin(req);
-    const { pageToken = undefined } = (req.data ?? {}) as { pageToken?: string };
-    const page = await auth.listUsers(1000, pageToken);
+    const data = (req.data ?? {}) as AdminListUsersRequest;
+
+    const rawSize = data.pageSize;
+    let pageSize = 50;
+    if (typeof rawSize === "number" && Number.isFinite(rawSize)) {
+      pageSize = rawSize;
+    } else if (typeof rawSize === "string" && rawSize.trim() !== "") {
+      const parsed = Number(rawSize);
+      if (Number.isFinite(parsed)) {
+        pageSize = parsed;
+      }
+    }
+    pageSize = Math.trunc(pageSize);
+    if (pageSize < 1) pageSize = 1;
+    if (pageSize > 1000) pageSize = 1000;
+
+    const rawToken = data.pageToken;
+    const token =
+      typeof rawToken === "string" && rawToken.trim() !== ""
+        ? rawToken.trim()
+        : undefined;
+
+    const page = await auth.listUsers(pageSize, token);
     const users = await Promise.all(page.users.map((u) => userToDTO(u)));
-    return { users, nextPageToken: page.pageToken ?? null };
+    const nextPageToken =
+      typeof page.pageToken === "string" && page.pageToken.trim() !== ""
+        ? page.pageToken.trim()
+        : undefined;
+    const response: AdminListUsersResponse = nextPageToken
+      ? { users, nextPageToken }
+      : { users };
+    return response;
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     console.error("adminListUsers failed:", err);

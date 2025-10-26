@@ -38,6 +38,7 @@ try {
 
 const auth = getAuth(app);
 const functions = getFunctions(app, "asia-south1");
+const listUsersFn = httpsCallable(functions, 'adminListUsers');
 
 // ---------- DOM helpers ----------
 const $  = (s, r=document) => r.querySelector(s);
@@ -176,13 +177,26 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
 // ===============================
 // Users table
 // ===============================
-let pageToken = null, nextToken = null, currUsers = [];
+const PAGE_SIZE = 50;
+let currentPageToken = undefined;
+let nextPageToken = undefined;
+let currUsers = [];
 
 async function fetchUsers(token){
-  const callable = httpsCallable(functions, 'adminListUsers');
-  const { data } = await callable({ pageToken: token || null });
-  nextToken = data?.nextPageToken || null;
-  return data?.users || [];
+  const payload = { pageSize: PAGE_SIZE };
+  if (typeof token === 'string') {
+    const trimmed = token.trim();
+    if (trimmed) {
+      payload.pageToken = trimmed;
+    }
+  }
+  const { data } = await listUsersFn(payload);
+  const nextToken =
+    typeof data?.nextPageToken === 'string' && data.nextPageToken.trim() !== ''
+      ? data.nextPageToken.trim()
+      : undefined;
+  nextPageToken = nextToken;
+  return Array.isArray(data?.users) ? data.users : [];
 }
 
 function renderStats(list){
@@ -264,9 +278,9 @@ $('#roleFilter')?.addEventListener('change', ()=> renderTable(currUsers));
 
 $('#prevPage')?.addEventListener('click', async ()=>{ /* optional back-paging later */ });
 $('#nextPage')?.addEventListener('click', async ()=>{
-  if (!nextToken) return;
-  pageToken = nextToken;
-  currUsers = await fetchUsers(pageToken);
+  if (!nextPageToken) return;
+  currentPageToken = nextPageToken;
+  currUsers = await fetchUsers(currentPageToken);
   renderTable(currUsers);
   updatePager();
 });
@@ -276,16 +290,16 @@ function updatePager(){
   const next = $('#nextPage');
   const info = $('#pageInfo');
   if (prev) prev.disabled = true; // no back yet
-  if (next) next.disabled = !nextToken;
-  if (info) setText(info, nextToken ? 'More available' : 'End');
+  if (next) next.disabled = !nextPageToken;
+  if (info) setText(info, nextPageToken ? 'More available' : 'End');
 }
 
 async function refreshUsers(){
   const tbody = $('#usersTbody');
   if (tbody) tbody.innerHTML = '<tr><td colspan="8" class="muted">Loading…</td></tr>';
   try {
-    pageToken = null;
-    currUsers = await fetchUsers(null);
+    currentPageToken = undefined;
+    currUsers = await fetchUsers();
     renderTable(currUsers);
     updatePager();
   } catch (err) {
