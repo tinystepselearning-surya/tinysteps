@@ -30,7 +30,7 @@ html, body { margin: 0; font-family: Inter, system-ui, -apple-system, Segoe UI, 
 .profile-trigger { display:inline-flex; align-items:center; gap:10px; padding:6px 12px; border-radius:999px; border:1px solid #e5e7eb; background:rgba(255,255,255,0.9); cursor:pointer; font:inherit; color:var(--text); transition:background 0.2s ease, box-shadow 0.2s ease; }
 .profile-trigger:hover { background:#fff; box-shadow:0 10px 20px rgba(15,23,42,0.08); }
 .profile-trigger:focus-visible { outline:3px solid var(--ring); outline-offset:2px; }
-.profile-avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#ffb98c,#ff8e3a); display:grid; place-items:center; font-weight:700; color:#5a2800; }
+.profile-avatar { width:32px; height:32px; border-radius:50%; background:linear-gradient(135deg,#ffb98c,#ff751f); display:grid; place-items:center; font-weight:700; color:#5a2800; }
 .profile-name { font-weight:600; font-size:0.9rem; }
 .profile-chevron { width:14px; height:14px; fill:currentColor; opacity:0.6; }
 .profile-dropdown { position:absolute; right:0; top:calc(100% + 10px); min-width:220px; background:#fff; border:1px solid #e5e7eb; border-radius:16px; padding:14px; box-shadow:0 18px 40px rgba(15,23,42,0.16); display:block; }
