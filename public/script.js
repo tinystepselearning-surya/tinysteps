@@ -47,6 +47,59 @@ document.addEventListener('click', (ev) => {
 
 window.addEventListener('beforeunload', () => document.body.classList.remove('loaded'));
 
+/* ---------- Hash anchor helper (accounts for transformed scroll container) ---------- */
+(() => {
+  const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const header = document.querySelector('.site-header');
+
+  const getOffsetTop = (target) => {
+    const rect = target.getBoundingClientRect();
+    const headerOffset = header ? header.getBoundingClientRect().height : 0;
+    return Math.max(0, rect.top + window.scrollY - headerOffset - 12);
+  };
+
+  const scrollToHash = (hash, updateHistory = false) => {
+    if (!hash || hash === '#') return;
+    let target;
+    try { target = document.querySelector(hash); }
+    catch { target = null; }
+    if (!target) return;
+
+    const top = getOffsetTop(target);
+    window.scrollTo({ top, behavior: prefersReduced ? 'auto' : 'smooth' });
+
+    if (updateHistory && window.location.hash !== hash) {
+      try { history.pushState(null, '', hash); } catch {}
+    }
+
+    if (!target.hasAttribute('tabindex')) target.setAttribute('tabindex', '-1');
+    try { target.focus({ preventScroll: true }); } catch {}
+  };
+
+  document.addEventListener('click', (ev) => {
+    const anchor = ev.target.closest?.('a[href^="#"]');
+    if (!anchor) return;
+    const hash = anchor.getAttribute('href') || '';
+    if (!hash || hash === '#') return;
+    let target;
+    try { target = document.querySelector(hash); }
+    catch { target = null; }
+    if (!target) return;
+    ev.preventDefault();
+    scrollToHash(hash, true);
+  });
+
+  window.addEventListener('hashchange', () => {
+    scrollToHash(window.location.hash, false);
+  });
+
+  if (window.location.hash) {
+    window.addEventListener('load', () => {
+      scrollToHash(window.location.hash, false);
+    });
+  }
+})();
+
 /* ---------- Footer year (FIXED: no assignment to optional chain) ---------- */
 (() => {
   const y = document.getElementById('y');
