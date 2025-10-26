@@ -1,15 +1,42 @@
 # robots.txt for tinystepslearning.com
+
+# =========================
+# Global defaults
+# =========================
 User-agent: *
-# Allow all public content
+# Allow public content
 Allow: /
 
-# Block private/app pages
+# Explicitly allow common asset folders (clarity for all crawlers)
+Allow: /assets/
+Allow: /shared/
+Allow: /public/
+Allow: /main/
+
+# Block private / app-only areas
 Disallow: /roles/
 Disallow: /admin/
 Disallow: /auth.html
 
-# Optional: block query-heavy endpoints (if any)
-# Disallow: /api/
+# Common future non-indexable areas (safe to keep even if not present)
+Disallow: /drafts/
+Disallow: /previews/
+Disallow: /temp/
+Disallow: /internal/
+Disallow: /logs/
 
-# Tell bots where the sitemap lives
+# If you ever add client-side search pages, keep them crawlable for now.
+# (Don't blanket-block query params; use canonicals & Search Console URL Parameters instead.)
+
+# Sitemap (critical for discovery)
 Sitemap: https://tinystepslearning.com/sitemap.xml
+
+# =========================
+# Google-specific (optional)
+# =========================
+# These are usually allowed by default; included for clarity.
+User-agent: Googlebot-Image
+Allow: /assets/
+
+User-agent: Googlebot-Video
+Allow: /
