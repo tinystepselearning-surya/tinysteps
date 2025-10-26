@@ -90,7 +90,7 @@ body {
 .topbar-right {
   gap: var(--space-3);
 }
-.portal-brand__name { color: #f97316; }
+.portal-brand__name { color: #ff751f; }
 .portal-brand__meta strong { font-size: var(--fs-16); color: var(--brand-text); }
 .portal-brand__note { font-size: var(--fs-12); color: var(--brand-muted); }
 

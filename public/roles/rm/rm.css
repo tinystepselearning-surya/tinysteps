@@ -48,7 +48,7 @@ body{
 .profile-trigger{background:rgba(255,255,255,0.08); border-color:rgba(255,255,255,0.18); color:#fff;}
 .profile-trigger:hover{background:rgba(255,255,255,0.16);}
 .profile-name{color:#fff;}
-.profile-avatar{background:linear-gradient(135deg,#ffb98c,#ff8e3a); color:#4b2200;}
+.profile-avatar{background:linear-gradient(135deg,#ffb98c,#ff751f); color:#4b2200;}
 .profile-dropdown{background:#fff; color:#111;}
 .search-wrap{min-width:240px}
 
