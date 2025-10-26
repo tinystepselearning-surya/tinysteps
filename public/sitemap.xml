@@ -73,6 +73,14 @@
     <changefreq>weekly</changefreq>
   </url>
 
+  <!-- Blog: Week 6 -->
+  <url>
+    <loc>https://tinystepslearning.com/blog/week6.html</loc>
+    <lastmod>2025-10-26</lastmod>
+    <priority>0.65</priority>
+    <changefreq>monthly</changefreq>
+  </url>
+
   <!-- Blog: Post #1 -->
   <url>
     <loc>https://tinystepslearning.com/blog/phonics-at-home-activities/</loc>
