@@ -51,6 +51,7 @@ body.phonics-page {
   box-shadow: var(--shadow);
   position: relative;
   overflow: hidden;
+  justify-items: start;
 }
 
 .hero::after {
@@ -65,6 +66,7 @@ body.phonics-page {
 .hero-text {
   position: relative;
   z-index: 1;
+  max-width: 720px;
 }
 
 .hero h1 {
