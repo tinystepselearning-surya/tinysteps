@@ -17,17 +17,15 @@ import {
   type CallableRequest,
 } from "firebase-functions/v2/https";
 
-type Role = "admin" | "parent" | "teacher" | "rm";
+type Role = "admin" | "parent" | "teacher" | "rm" | "kid";
 
 type CallableRequestWithAuth<T> = CallableRequest<T> & {
   auth: NonNullable<CallableRequest<T>["auth"]>;
 };
 
-type UsernameReservationDoc = {
-  status: "reserved" | "active";
-  uid?: string;
-  email: string;
-  reservedAt?: FirestoreFieldValue;
+type UsernameDoc = {
+  uid: string;
+  email?: string | null;
   createdAt?: FirestoreFieldValue;
   updatedAt?: FirestoreFieldValue;
 };
@@ -42,6 +40,7 @@ type UserDoc = {
   dob?: string | null;
   role?: Role | null;
   username?: string | null;
+  usernameLower?: string | null;
   createdAt?: FirestoreFieldValue;
   updatedAt?: FirestoreFieldValue;
 };
@@ -109,6 +108,7 @@ type UserDto = {
   dob: string | null;
   disabled: boolean;
   username: string | null;
+  usernameLower: string | null;
 };
 
 initializeApp();
@@ -119,7 +119,7 @@ const REGION = "asia-south1";
 const USERS_COLLECTION = "users";
 const USERNAMES_COLLECTION = "usernames";
 
-const ALLOWED_ROLES: ReadonlySet<Role> = new Set(["admin", "parent", "teacher", "rm"]);
+const ALLOWED_ROLES: ReadonlySet<Role> = new Set(["admin", "parent", "teacher", "rm", "kid"]);
 
 function requireAuth<T>(req: CallableRequest<T>): asserts req is CallableRequestWithAuth<T> {
   if (!req.auth) throw new HttpsError("unauthenticated", "Sign-in required.");
@@ -165,31 +165,24 @@ function buildDisplayName(
   return parts.length ? parts.join(" ") : null;
 }
 
-function validateUsername(username: unknown): string | null {
-  if (!username) return null;
-  const value = String(username).trim().toLowerCase();
-  const re = /^(?!.*\.\.)[a-z0-9](?:[a-z0-9._]{1,18})[a-z0-9]$/;
-  if (!re.test(value)) {
+function validateUsername(
+  username: unknown
+): { username: string; usernameLower: string } | null {
+  if (username === undefined || username === null) {
+    return null;
+  }
+  const raw = String(username).trim();
+  if (!raw) {
+    return null;
+  }
+  const re = /^[a-zA-Z0-9._-]{3,24}$/;
+  if (!re.test(raw)) {
     throw new HttpsError(
       "invalid-argument",
-      "Invalid username. 3–20 chars: a–z, 0–9, dot, underscore; no edge dots, no double dots."
+      "Username must be 3–24 chars [a-zA-Z0-9._-]."
     );
   }
-  const reserved = new Set([
-    "admin",
-    "support",
-    "help",
-    "teacher",
-    "parent",
-    "kid",
-    "rm",
-    "system",
-    "api",
-  ]);
-  if (reserved.has(value)) {
-    throw new HttpsError("already-exists", "That username is reserved.");
-  }
-  return value;
+  return { username: raw, usernameLower: raw.toLowerCase() };
 }
 
 async function userToDTO(user: UserRecord): Promise<UserDto> {
@@ -208,6 +201,7 @@ async function userToDTO(user: UserRecord): Promise<UserDto> {
     dob: data.dob ?? null,
     disabled: Boolean(user.disabled),
     username: data.username ?? null,
+    usernameLower: data.usernameLower ?? null,
   };
 }
 
@@ -232,15 +226,25 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       username,
     } = (req.data ?? {}) as AdminCreateUserRequest;
 
-    if (!email || !password) {
-      throw new HttpsError("invalid-argument", "email and password are required.");
+    if (!email || !password || !username || !role) {
+      throw new HttpsError(
+        "invalid-argument",
+        "email, password, username, role are required."
+      );
     }
     if (String(password).length < 6) {
       throw new HttpsError("invalid-argument", "Password must be at least 6 characters.");
     }
 
     const safeRole = ensureRole(role);
-    const uname = validateUsername(username);
+    const unameInfo = validateUsername(username);
+    if (!unameInfo) {
+      throw new HttpsError(
+        "invalid-argument",
+        "Username must be 3–24 chars [a-zA-Z0-9._-]."
+      );
+    }
+    const { username: safeUsername, usernameLower } = unameInfo;
     const emailLc = normalizeEmail(email);
     const safeName = displayName == null ? undefined : String(displayName).trim() || undefined;
     const firstSafe = normalizeName(firstName);
@@ -250,22 +254,10 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     const finalDisplayName = safeName ?? combinedName ?? undefined;
     const phoneSafe = phone == null ? null : String(phone).trim() || null;
     const dobSafe = dob == null ? null : String(dob).trim() || null;
-    const unameRef: DocumentReference<UsernameReservationDoc> | null = uname
-      ? (db.doc(`${USERNAMES_COLLECTION}/${uname}`) as DocumentReference<UsernameReservationDoc>)
-      : null;
-
-    if (unameRef) {
-      await db.runTransaction(async (tx) => {
-        const snap = await tx.get(unameRef);
-        if (snap.exists) {
-          throw new HttpsError("already-exists", "Username taken.");
-        }
-        tx.set(unameRef, {
-          status: "reserved",
-          email: emailLc,
-          reservedAt: serverTimestamp(),
-        });
-      });
+    const unameRef = db.doc(`${USERNAMES_COLLECTION}/${usernameLower}`) as DocumentReference<UsernameDoc>;
+    const unameSnap = await unameRef.get();
+    if (unameSnap.exists) {
+      throw new HttpsError("already-exists", "That username is taken.");
     }
 
     const createRequest: CreateRequest = {
@@ -275,60 +267,10 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
     if (finalDisplayName !== undefined) {
       createRequest.displayName = finalDisplayName;
     }
-    if (phoneSafe) {
-      createRequest.phoneNumber = phoneSafe;
-    }
-
     let record: UserRecord;
     try {
       record = await auth.createUser(createRequest);
-
-      await auth.setCustomUserClaims(record.uid, { role: safeRole });
-      await auth.revokeRefreshTokens(record.uid);
-
-      const userDocRef = db.doc(`${USERS_COLLECTION}/${record.uid}`) as DocumentReference<UserDoc>;
-      const batch = db.batch();
-      batch.set(
-        userDocRef,
-        {
-          email: emailLc,
-          displayName: finalDisplayName ?? null,
-          firstName: firstSafe,
-          middleName: middleSafe,
-          lastName: lastSafe,
-          phone: phoneSafe,
-          dob: dobSafe,
-          role: safeRole,
-          username: uname ?? null,
-          createdAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true }
-      );
-      if (unameRef) {
-        batch.set(
-          unameRef,
-          {
-            status: "active",
-            uid: record.uid,
-            email: emailLc,
-            createdAt: serverTimestamp(),
-            updatedAt: serverTimestamp(),
-          },
-          { merge: true }
-        );
-      }
-      await batch.commit();
-
-      return await userToDTO(await auth.getUser(record.uid));
     } catch (err) {
-      if (unameRef) {
-        try {
-          await unameRef.delete();
-        } catch (cleanupErr) {
-          console.warn("Failed to cleanup username reservation", cleanupErr);
-        }
-      }
       const error = err as { code?: string; errorInfo?: { code?: string } } & Error;
       const code = error.code || error.errorInfo?.code || "";
       if (code === "auth/email-already-exists") {
@@ -342,6 +284,55 @@ export const adminCreateUser = onCall({ region: REGION, enforceAppCheck: true },
       }
       if (err instanceof HttpsError) throw err;
       throw new HttpsError("internal", `adminCreateUser failed: ${error.message || "unknown"}`);
+    }
+
+    const userDocRef = db.doc(`${USERS_COLLECTION}/${record.uid}`) as DocumentReference<UserDoc>;
+    let profileWritten = false;
+    let usernameWritten = false;
+    try {
+      await auth.setCustomUserClaims(record.uid, { role: safeRole });
+      await auth.revokeRefreshTokens(record.uid);
+
+      const profile: UserDoc = {
+        email: emailLc,
+        displayName: finalDisplayName ?? null,
+        firstName: firstSafe,
+        middleName: middleSafe,
+        lastName: lastSafe,
+        phone: phoneSafe,
+        dob: dobSafe,
+        role: safeRole,
+        username: safeUsername,
+        usernameLower,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      };
+
+      await userDocRef.set(profile, { merge: true });
+      profileWritten = true;
+
+      await unameRef.set(
+        {
+          uid: record.uid,
+          email: emailLc,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        },
+        { merge: true }
+      );
+      usernameWritten = true;
+
+      return await userToDTO(await auth.getUser(record.uid));
+    } catch (err) {
+      if (usernameWritten) {
+        await unameRef.delete().catch(() => {});
+      }
+      if (profileWritten) {
+        await userDocRef.delete().catch(() => {});
+      }
+      await auth.deleteUser(record.uid).catch(() => {});
+      if (err instanceof HttpsError) throw err;
+      throw new HttpsError("internal", (err as Error)?.message || "adminCreateUser failed");
     }
   } catch (outer) {
     if (outer instanceof HttpsError) throw outer;
@@ -610,19 +601,28 @@ export const resolveUsername = onCall({ region: REGION, enforceAppCheck: true },
       return { email: String(identifier).trim() };
     }
 
-    const uname = validateUsername(identifier);
-    if (!uname) {
+    const unameInfo = validateUsername(identifier);
+    if (!unameInfo) {
       throw new HttpsError("invalid-argument", "Invalid username.");
     }
-    const doc = await db.doc(`${USERNAMES_COLLECTION}/${uname}`).get();
+    const doc = await db.doc(`${USERNAMES_COLLECTION}/${unameInfo.usernameLower}`).get();
     if (!doc.exists) {
       throw new HttpsError("not-found", "No such username.");
     }
-    const data = doc.data() as UsernameReservationDoc | undefined;
-    return { email: data?.email ?? null };
+    const data = doc.data() as UsernameDoc | undefined;
+    if (data?.email) {
+      return { email: data.email };
+    }
+    if (data?.uid) {
+      const userSnap = await db.doc(`${USERS_COLLECTION}/${data.uid}`).get();
+      const user = (userSnap.exists ? (userSnap.data() as UserDoc) : null) ?? null;
+      return { email: user?.email ?? null };
+    }
+    return { email: null };
   } catch (err) {
     if (err instanceof HttpsError) throw err;
     console.error("resolveUsername failed:", err);
     throw new HttpsError("internal", (err as Error)?.message || "Internal error");
   }
 });
+
