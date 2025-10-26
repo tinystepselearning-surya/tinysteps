@@ -39,6 +39,18 @@ try {
 const auth = getAuth(app);
 const functions = getFunctions(app, "asia-south1");
 const listUsersFn = httpsCallable(functions, 'adminListUsers');
+const parentAddKidFn = httpsCallable(functions, 'parentAddKid');
+const parentListKidsFn = httpsCallable(functions, 'parentListKids');
+
+const COURSE_OPTIONS = [
+  "Early Phonics",
+  "Advanced Phonics",
+  "Phonics Foundations",
+  "Grammar Level 1",
+  "Grammar Level 2",
+  "Public Speaking Level 1",
+  "Public Speaking Level 2",
+];
 
 // ---------- DOM helpers ----------
 const $  = (s, r=document) => r.querySelector(s);
@@ -46,6 +58,16 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const toastEl   = $('#toast');
 const roleModal = $('#roleModal');
 const editModal = $('#editModal');
+const studentSection = $('#studentSection');
+const addStudentBtn = $('#addStudentBtn');
+const studentList = $('#studentList');
+const studentCreateTemplate = $('#studentCreateTemplate');
+const studentsModal = $('#studentsModal');
+const studentsModalBody = $('#studentsModalBody');
+const studentsStatusEl = $('#studentsStatus');
+const studentsParentLabel = $('#studentsParentLabel');
+const studentsAddBtn = $('#studentsAddBtn');
+const studentModalTemplate = $('#studentModalTemplate');
 
 function setText(el, v){ if (el) el.textContent = String(v); }
 
@@ -86,6 +108,167 @@ function fullName(user){
     .map(normalizeField)
     .filter(Boolean);
   return parts.join(' ') || normalizeField(user.displayName) || '';
+}
+
+function populateCourseGroup(container, type, selected){
+  if (!container) return;
+  container.innerHTML = '';
+  const chosen = new Set(Array.isArray(selected) ? selected : []);
+  COURSE_OPTIONS.forEach((course) => {
+    const label = document.createElement('label');
+    label.className = 'course-option';
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = course;
+    input.dataset.courseType = type;
+    input.checked = chosen.has(course);
+    const text = document.createElement('span');
+    text.textContent = course;
+    label.appendChild(input);
+    label.appendChild(text);
+    container.appendChild(label);
+  });
+}
+
+function syncActiveCourses(wrapper){
+  if (!wrapper) return;
+  const enrolledInputs = wrapper.querySelectorAll('input[data-course-type="enrolled"]');
+  const activeInputs = wrapper.querySelectorAll('input[data-course-type="active"]');
+  const enrolledSet = new Set(
+    Array.from(enrolledInputs)
+      .filter((input) => input instanceof HTMLInputElement && input.checked)
+      .map((input) => input.value)
+  );
+  Array.from(activeInputs).forEach((input) => {
+    if (!(input instanceof HTMLInputElement)) return;
+    const allowed = enrolledSet.has(input.value);
+    if (!allowed) {
+      input.checked = false;
+    }
+    input.disabled = !allowed;
+    const label = input.closest('.course-option');
+    if (label) {
+      label.classList.toggle('disabled', input.disabled);
+    }
+  });
+}
+
+function setupCourseControls(wrapper){
+  if (!wrapper) return;
+  wrapper.addEventListener('change', (event) => {
+    const target = event.target;
+    if (!(target instanceof HTMLInputElement)) return;
+    if (target.dataset.courseType === 'enrolled') {
+      syncActiveCourses(wrapper);
+    } else if (target.dataset.courseType === 'active' && target.disabled) {
+      target.checked = false;
+    }
+  });
+  syncActiveCourses(wrapper);
+}
+
+function buildStudentEntry(template, initial){
+  if (!template?.content) return null;
+  const fragment = template.content.firstElementChild;
+  if (!fragment) return null;
+  const node = fragment.cloneNode(true);
+  const nameInput = node.querySelector('[data-field="name"]');
+  const dobInput = node.querySelector('[data-field="dob"]');
+  const enrolledBox = node.querySelector('[data-course-list="enrolled"]');
+  const activeBox = node.querySelector('[data-course-list="active"]');
+  if (nameInput) {
+    nameInput.value = normalizeField(initial?.displayName) || '';
+  }
+  if (dobInput && initial?.dob) {
+    dobInput.value = initial.dob;
+  }
+  populateCourseGroup(enrolledBox, 'enrolled', initial?.enrolledCourses || []);
+  populateCourseGroup(activeBox, 'active', initial?.activeCourses || []);
+  setupCourseControls(node);
+  return node;
+}
+
+function updateStudentIndices(container){
+  if (!container) return;
+  const entries = container.querySelectorAll('.student-entry');
+  entries.forEach((entry, index) => {
+    const label = entry.querySelector('.student-index');
+    if (label) {
+      label.textContent = `Student ${index + 1}`;
+    }
+  });
+}
+
+function collectStudentData(entry){
+  if (!entry) throw new Error('Missing student entry.');
+  const nameInput = entry.querySelector('[data-field="name"]');
+  const dobInput = entry.querySelector('[data-field="dob"]');
+  const name = normalizeField(nameInput?.value || '');
+  if (!name) {
+    nameInput?.focus();
+    throw new Error('Student name is required.');
+  }
+  const dobRaw = dobInput?.value || '';
+  const enrolled = Array.from(entry.querySelectorAll('input[data-course-type="enrolled"]:checked')).map(
+    (input) => input.value
+  );
+  const active = Array.from(entry.querySelectorAll('input[data-course-type="active"]:checked')).map(
+    (input) => input.value
+  );
+  return {
+    displayName: name,
+    dob: dobRaw || null,
+    enrolledCourses: enrolled,
+    activeCourses: active,
+  };
+}
+
+function gatherStudentFormData(container){
+  if (!container) return [];
+  const entries = Array.from(container.querySelectorAll('.student-entry'));
+  return entries.map((entry) => collectStudentData(entry));
+}
+
+function createStudentFormEntry(initial){
+  const node = buildStudentEntry(studentCreateTemplate, initial || {});
+  if (!node) return null;
+  const removeBtn = node.querySelector('[data-action="remove"]');
+  removeBtn?.addEventListener('click', () => {
+    node.remove();
+    updateStudentIndices(studentList);
+  });
+  return node;
+}
+
+function createModalStudentEntry(initial){
+  const node = buildStudentEntry(studentModalTemplate, initial || {});
+  if (!node) return null;
+  if (initial?.kidId) {
+    node.dataset.kidId = initial.kidId;
+  } else {
+    delete node.dataset.kidId;
+  }
+  const admissionEl = node.querySelector('[data-field="admission"]');
+  if (admissionEl) {
+    const admission = initial?.admissionNumber ? `Admission #${initial.admissionNumber}` : 'Admission #—';
+    admissionEl.textContent = admission;
+  }
+  const saveBtn = node.querySelector('[data-action="save"]');
+  saveBtn?.addEventListener('click', async () => {
+    await saveModalStudent(node);
+  });
+  return node;
+}
+
+function appendModalStudent(initial){
+  if (!studentsModalBody) return null;
+  const entry = createModalStudentEntry(initial || {});
+  if (!entry) return null;
+  const emptyState = studentsModalBody.querySelector('[data-empty="true"]');
+  emptyState?.remove();
+  studentsModalBody.append(entry);
+  updateStudentIndices(studentsModalBody);
+  return entry;
 }
 
 // Optional: light mode
@@ -132,7 +315,43 @@ window.tsSignOut = doSignOut; // fallback
 // ===============================
 // Create User
 // ===============================
-$('#createUserForm')?.addEventListener('submit', async (e) => {
+const createUserForm = $('#createUserForm');
+const createRoleField = createUserForm?.role || $('#createUserForm select[name="role"]');
+
+function resetStudentSection(){
+  if (!studentSection) return;
+  const isParent = (createRoleField?.value || '').toLowerCase() === 'parent';
+  studentSection.hidden = !isParent;
+  if (!isParent && studentList) {
+    studentList.innerHTML = '';
+  }
+  if (isParent && studentList && studentList.children.length === 0) {
+    const entry = createStudentFormEntry();
+    if (entry) {
+      studentList.append(entry);
+      updateStudentIndices(studentList);
+    }
+  } else if (isParent) {
+    updateStudentIndices(studentList);
+  }
+}
+
+createRoleField?.addEventListener('change', () => {
+  resetStudentSection();
+});
+
+addStudentBtn?.addEventListener('click', () => {
+  if (!studentList) return;
+  const entry = createStudentFormEntry();
+  if (entry) {
+    studentList.append(entry);
+    updateStudentIndices(studentList);
+  }
+});
+
+resetStudentSection();
+
+createUserForm?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;
   const submitBtn = f.querySelector('button[type="submit"]');
@@ -155,6 +374,20 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     username:    (f.username?.value || '').trim()   // ✅ keep comma above (after dob)
   };
 
+  const isParent = (payload.role || '').toLowerCase() === 'parent';
+  if (isParent && studentSection && !studentSection.hidden) {
+    try {
+      const students = gatherStudentFormData(studentList);
+      if (students.length) {
+        payload.students = students;
+      }
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err || 'Invalid student data');
+      setText($('#createStatus'), `❌ ${message}`);
+      return;
+    }
+  }
+
   setText($('#createStatus'), 'Creating…');
   if (submitBtn) submitBtn.disabled = true;
 
@@ -165,6 +398,7 @@ $('#createUserForm')?.addEventListener('submit', async (e) => {
     const summary = niceName ? `${niceName} — ${data.email}` : data.email;
     setText($('#createStatus'), `✅ Created ${summary} (${data.role})`);
     f.reset();
+    resetStudentSection();
     await refreshUsers();
   } catch (err) {
     const msg = errMsg(err);
@@ -267,6 +501,12 @@ function renderTable(list){
     const btnEdit = button('Edit');
     btnEdit.addEventListener('click', ()=> openEditModal(u));
     actions.append(btnEdit);
+
+    if (u.role === 'parent') {
+      const btnStudents = button('Students');
+      btnStudents.addEventListener('click', () => openStudentsModal(u));
+      actions.append(btnStudents);
+    }
 
     tbody.appendChild(tr);
   }
@@ -384,6 +624,118 @@ async function toggleDisable(user, btnEl){
     if (btnEl) btnEl.disabled = false;
   }
 }
+
+async function loadStudentsForParent(parentUser){
+  if (!parentUser?.uid) return;
+  setText(studentsStatusEl, 'Loading…');
+  try {
+    const { data } = await parentListKidsFn({ parentUid: parentUser.uid });
+    const kids = Array.isArray(data) ? data : [];
+    renderStudentsModal(kids);
+    if (!kids.length) {
+      setText(studentsStatusEl, '');
+    } else {
+      setText(studentsStatusEl, '');
+    }
+  } catch (err) {
+    const message = errMsg(err);
+    setText(studentsStatusEl, `❌ ${message}`);
+  }
+}
+
+function renderStudentsModal(kids){
+  if (!studentsModalBody) return;
+  studentsModalBody.innerHTML = '';
+  if (!Array.isArray(kids) || !kids.length) {
+    const empty = document.createElement('p');
+    empty.className = 'muted';
+    empty.dataset.empty = 'true';
+    empty.textContent = 'No students yet. Use “Add student” to create one.';
+    studentsModalBody.append(empty);
+    return;
+  }
+  kids.forEach((kid) => {
+    appendModalStudent({
+      kidId: kid.kidId || kid.id,
+      displayName: kid.displayName || '',
+      dob: kid.dob || '',
+      enrolledCourses: Array.isArray(kid.enrolledCourses) ? kid.enrolledCourses : [],
+      activeCourses: Array.isArray(kid.activeCourses) ? kid.activeCourses : [],
+      admissionNumber: kid.admissionNumber || null,
+    });
+  });
+  updateStudentIndices(studentsModalBody);
+}
+
+async function saveModalStudent(entry){
+  if (!studentsModal || !studentsModal._parent) return;
+  let data;
+  try {
+    data = collectStudentData(entry);
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err || 'Invalid student'));
+    return;
+  }
+  const btn = entry.querySelector('[data-action="save"]');
+  if (btn) btn.disabled = true;
+  setText(studentsStatusEl, 'Saving…');
+  try {
+    const payload = {
+      parentUid: studentsModal._parent.uid,
+      kidId: entry.dataset.kidId || undefined,
+      displayName: data.displayName,
+      dob: data.dob,
+      enrolledCourses: data.enrolledCourses,
+      activeCourses: data.activeCourses,
+    };
+    await parentAddKidFn(payload);
+    setText(studentsStatusEl, 'Saved');
+    await loadStudentsForParent(studentsModal._parent);
+    setTimeout(() => {
+      if (studentsStatusEl?.textContent === 'Saved') {
+        setText(studentsStatusEl, '');
+      }
+    }, 1500);
+  } catch (err) {
+    const message = errMsg(err);
+    setText(studentsStatusEl, `❌ ${message}`);
+    toast(message);
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function openStudentsModal(user){
+  if (!studentsModal) return;
+  studentsModal._parent = user;
+  const label = fullName(user) || user.email || user.uid;
+  setText(studentsParentLabel, label);
+  if (studentsModalBody) {
+    studentsModalBody.innerHTML = '';
+  }
+  setText(studentsStatusEl, '');
+  studentsModal.showModal();
+  void loadStudentsForParent(user);
+}
+
+studentsModal?.querySelector('[data-close-students]')?.addEventListener('click', () => {
+  studentsModal.close();
+});
+
+studentsModal?.addEventListener('close', () => {
+  if (studentsModalBody) {
+    studentsModalBody.innerHTML = '';
+  }
+  setText(studentsStatusEl, '');
+  if (studentsModal) {
+    delete studentsModal._parent;
+  }
+});
+
+studentsAddBtn?.addEventListener('click', () => {
+  appendModalStudent({});
+  setText(studentsStatusEl, '');
+});
 
 // ----- Edit profile (displayName, phone, dob) -----
 function openEditModal(u){

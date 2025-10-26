@@ -28,6 +28,20 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:500 16p
 .row{display:flex;align-items:center}
 .gap{gap:10px}
 
+.student-card{grid-column:1 / -1;display:grid;gap:12px;margin-top:12px;padding:16px;border:1px solid var(--ring);border-radius:14px;background:rgba(18,22,29,0.6)}
+.student-list{display:grid;gap:12px;margin-top:12px}
+.student-entry{border:1px solid var(--ring);border-radius:14px;padding:14px;display:grid;gap:10px;background:#10141c}
+.student-entry legend{font-weight:600;display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:.95rem}
+.course-group{display:grid;gap:8px}
+.course-title{font-size:.9rem;font-weight:600}
+.course-grid{display:grid;gap:6px;grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.course-option{display:flex;align-items:center;gap:8px;padding:6px 10px;border:1px solid var(--ring);border-radius:10px;background:#12161d}
+.course-option.disabled{opacity:.55}
+.course-option input{margin:0}
+.admission-number{font-size:.85rem;color:var(--muted)}
+.student-modal-card{min-width:min(720px,95vw);max-height:80vh;overflow:hidden;display:flex;flex-direction:column;gap:12px}
+.student-modal-body{flex:1;overflow:auto;display:grid;gap:12px;padding-right:4px;margin-top:12px}
+
 
 /* Auth page */
 .auth-body{min-height:100dvh;display:grid;place-items:center;background:radial-gradient(60% 60% at 50% 0%, #1a2030, #0f1115)}
@@ -51,3 +65,5 @@ html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font:500 16p
 
 /* Light mode (toggle) */
 :root.light{--bg:#f6f7fb;--card:#ffffff;--text:#0b1020;--muted:#606a82;--ring:#e6e8ef;--primary:#ff751f;--primary-ink:#1f1200}
+:root.light .student-entry{background:#f6f7fb}
+:root.light .course-option{background:#fff}
