@@ -1,40 +1,74 @@
-(function () {
-  const buttons = document.querySelectorAll('[data-copy]');
-  const toast = createToast();
+const buttons = document.querySelectorAll('[data-copy]');
 
-  buttons.forEach((btn) => {
-    btn.addEventListener('click', async () => {
-      const selector = btn.getAttribute('data-copy');
-      const target = selector ? document.querySelector(selector) : null;
-      if (!target) {
-        return;
-      }
+async function copyContent(target) {
+  const el = document.querySelector(target);
+  if (!el) return;
+  const text = el.innerText.trim();
+  try {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      await navigator.clipboard.writeText(text);
+    } else {
+      fallbackCopy(text);
+    }
+    showStatus(el, 'Copied!');
+  } catch (err) {
+    console.error('Copy failed', err);
+    showStatus(el, 'Copy failed');
+  }
+}
 
-      try {
-        await navigator.clipboard.writeText(target.textContent.trim());
-        showToast(`${btn.textContent.trim()} copied!`);
-      } catch (error) {
-        console.error('Copy failed', error);
-        showToast('Copy not supported on this device.', true);
+function fallbackCopy(text) {
+  const textarea = document.createElement('textarea');
+  textarea.value = text;
+  textarea.setAttribute('readonly', '');
+  textarea.style.position = 'absolute';
+  textarea.style.left = '-9999px';
+  document.body.appendChild(textarea);
+  textarea.select();
+  document.execCommand('copy');
+  document.body.removeChild(textarea);
+}
+
+function showStatus(reference, message) {
+  const status = document.createElement('span');
+  status.className = 'copy-status';
+  status.setAttribute('role', 'status');
+  status.setAttribute('aria-live', 'polite');
+  status.textContent = message;
+  reference.insertAdjacentElement('afterend', status);
+  setTimeout(() => {
+    status.remove();
+  }, 2000);
+}
+
+buttons.forEach((button) => {
+  button.addEventListener('click', () => {
+    const target = button.getAttribute('data-copy');
+    copyContent(target);
+  });
+});
+
+// Soft fade-in for sections as readers scroll
+(() => {
+  const reduceMotionQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+  if (reduceMotionQuery.matches) {
+    document.querySelectorAll('.reveal').forEach((el) => {
+      el.classList.add('is-visible');
+    });
+    return;
+  }
+
+  const observer = new IntersectionObserver((entries) => {
+    entries.forEach((entry) => {
+      if (entry.isIntersecting) {
+        entry.target.classList.add('is-visible');
+        observer.unobserve(entry.target);
       }
     });
+  }, {
+    threshold: 0.2,
+    rootMargin: '0px 0px -10% 0px'
   });
 
-  function createToast() {
-    const el = document.createElement('div');
-    el.className = 'toast';
-    el.setAttribute('role', 'status');
-    el.setAttribute('aria-live', 'polite');
-    document.body.appendChild(el);
-    return el;
-  }
-
-  let hideTimer;
-  function showToast(message, isError = false) {
-    toast.textContent = message;
-    toast.style.background = isError ? '#b91c1c' : '#111827';
-    toast.classList.add('show');
-    clearTimeout(hideTimer);
-    hideTimer = setTimeout(() => toast.classList.remove('show'), 2200);
-  }
+  document.querySelectorAll('.reveal').forEach((el) => observer.observe(el));
 })();
