@@ -1,0 +1,12 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* Tiny Steps palette tokens */
+:root{
+  --ts-mint:#b8f2e6;
+  --ts-peach:#ffd6a5;
+  --ts-lav:#e9d5ff;
+  --ts-sky:#bae6fd;
+  --ts-lemon:#fef08a;
+}
